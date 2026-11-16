@@ -1,0 +1,65 @@
+name: Publish Cipher5200 v0.1.0
+on:
+  push:
+    branches:
+      - automation/publish-v0.1.0-20261116
+    paths:
+      - .github/workflows/publish-v0.1.0.yml
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out verified main source
+        uses: actions/checkout@v4
+        with:
+          ref: 21c93db519ea48d89738960f2ac83159b27957eb
+          persist-credentials: false
+      - name: Publish stable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0 >/dev/null 2>&1; then
+            echo "v0.1.0 release already exists, leaving it unchanged."
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          # Cipher5200 v0.1
+
+          The first public source release of HodgkinsStudios Cipher5200, an experimental Atari 5200 emulator developed in C++17 for Linux/X11.
+
+          ## Highlights
+          - Native X11 desktop frontend and independent `libCipher5200.so` emulator core with public C ABI v1.
+          - Atari 5200 BIOS loading, partial 6502-family CPU, ANTIC, GTIA, POKEY and common cartridge mapping support.
+          - Single-ROM raw or ZIP loading with Deflate, CRC and structural validation.
+          - Keyboard/gamepad input configuration, video output and audio support.
+          - CMake, Makefile and Code::Blocks project files, plus dedicated build scripts.
+          - All 21 deterministic regression-test groups passed on the published source baseline; the Linux GitHub Actions build and smoke test also passed.
+
+          ## Important limitations
+          This is a **pre-alpha software baseline** despite being published as a normal GitHub release (not a prerelease). Many CPU, graphics, sound, timing and cartridge edge cases remain unfinished. No commercial game is certified fully playable, and automated test success does not prove accurate or full-speed gameplay.
+
+          ## Build
+          Requires Linux with X11/XWayland, C++17 development tools, CMake, X11 development headers and zlib. From the repository source:
+
+          ```bash
+          ./scripts/build_emulator_only.sh
+          ./build/emulator-only/Cipher5200
+          ```
+
+          **No BIOS or commercial game ROMs are included.** Supply your own legally obtained 2 KiB Atari 5200 BIOS and compatible cartridge images.
+
+          Documentation: [README](https://github.com/HodgkinsStudios/Cipher5200/blob/v0.1.0/README.md) · [Building](https://github.com/HodgkinsStudios/Cipher5200/blob/v0.1.0/docs/BUILDING.md) · [Accuracy audit](https://github.com/HodgkinsStudios/Cipher5200/blob/v0.1.0/docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md)
+
+          Cipher5200 is an independent project and is not affiliated with or endorsed by Atari.
+          NOTES
+          gh release create v0.1.0 \
+            --target 21c93db519ea48d89738960f2ac83159b27957eb \
+            --title "Cipher5200 v0.1" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --latest
