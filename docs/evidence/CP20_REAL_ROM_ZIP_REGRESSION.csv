@@ -1,0 +1,6 @@
+ROM_name,uncompressed_bytes,zip_bytes,load_vs_raw_result
+KABOOM! (1983) (Activision).a52,4096,3363,PASS
+Galaxian (1982) (Atari).a52,8192,5951,PASS
+Berzerk (1983) (Atari).bin,16384,12086,PASS
+Ballblazer (1984) (Atari-Lucasfilm Games).bin,32768,18625,PASS
+Bounty Bob Strikes Back (Merged) (Big Five Software).bin,40960,33449,PASS

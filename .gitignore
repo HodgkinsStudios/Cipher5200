@@ -1,0 +1,41 @@
+# Native build artifacts and CMake/CTest state
+/build/
+/out/
+/cmake-build-*/
+/.cmake/
+CMakeFiles/
+CMakeCache.txt
+CTestTestfile.cmake
+Testing/
+*.o
+*.so
+*.so.*
+*.a
+*.d
+*.depend
+
+# Editor and local state
+*.layout
+*.cbTemp
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+
+# Local emulator state / proprietary cartridge or BIOS files
+*.rom
+*.a52
+*.car
+*.bin
+*.sav
+*.srm
+*.state
+*.state*
+SYSROM/
+ROMs/
+roms/
+BIOS/
+bios/

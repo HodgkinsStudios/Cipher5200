@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file><FileVersion major="1" minor="6" /><Project>
+<Option title="Cipher5200 Core (shared library)" /><Option pch_mode="2" /><Option compiler="gcc" /><Option makefile_is_custom="1" />
+<Build><Target title="Debug"><Option output="build/libCipher5200.so" prefix_auto="0" extension_auto="0" /><Option type="3" /><Option compiler="gcc" /></Target><Target title="Release"><Option output="build/libCipher5200.so" prefix_auto="0" extension_auto="0" /><Option type="3" /><Option compiler="gcc" /></Target></Build>
+<MakeCommands><Build command="make -f Makefile core" /><CompileFile command="make -f Makefile core" /><Clean command="make -f Makefile clean" /><DistClean command="make -f Makefile clean" /></MakeCommands>
+<Unit filename="CMakeLists.txt" />
+<Unit filename="Makefile" />
+<Unit filename="include/Cipher5200/Core.hpp" />
+<Unit filename="include/Cipher5200/Cpu.hpp" />
+<Unit filename="include/Cipher5200/cipher5200.h" />
+<Unit filename="src/core/Core.cpp" />
+<Unit filename="src/core/ZipRom.cpp" />
+<Unit filename="src/core/ZipRom.hpp" />
+<Unit filename="src/core/Cpu6502C.cpp" />
+<Unit filename="src/core/Gtia.cpp" />
+<Unit filename="src/core/Video.cpp" />
+<Unit filename="src/core/Pokey.cpp" />
+<Unit filename="src/core/CApi.cpp" />
+<Extensions><code_completion /></Extensions></Project></CodeBlocks_project_file>

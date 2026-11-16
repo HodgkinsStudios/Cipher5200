@@ -1,0 +1,63 @@
+CXX ?= g++
+CC ?= cc
+CXXFLAGS += -std=c++17 -Wall -Wextra -Wpedantic -O2 -fPIC -Iinclude
+CPPFLAGS += -Iinclude
+LDFLAGS += -Wl,-rpath,'$$ORIGIN'
+CORE_SOURCES = src/core/Core.cpp src/core/ZipRom.cpp src/core/Cpu6502C.cpp src/core/Video.cpp src/core/Gtia.cpp src/core/Pokey.cpp src/core/CApi.cpp
+CORE = build/libCipher5200.so
+UIFLAGS = $(shell pkg-config --cflags x11)
+UILIBS = $(shell pkg-config --libs x11) -ldl -pthread
+.PHONY: all core frontend test clean
+all: frontend
+core: $(CORE)
+$(CORE): $(CORE_SOURCES) include/Cipher5200/Core.hpp include/Cipher5200/Cpu.hpp include/Cipher5200/cipher5200.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -DCIPHER5200_BUILDING_CORE -shared -Wl,-soname,libCipher5200.so $(CORE_SOURCES) -lz -o $@
+frontend: build/Cipher5200
+build/Cipher5200: $(CORE) src/frontend/X11Main.cpp src/frontend/CoreClient.hpp src/core/Input.cpp
+	@pkg-config --exists x11 || (echo 'Install libx11-dev for frontend' && exit 1)
+	$(CXX) $(CXXFLAGS) $(UIFLAGS) src/frontend/X11Main.cpp src/core/Input.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o $@ $(UILIBS)
+test: $(CORE)
+	$(CXX) $(CXXFLAGS) tests/test_core.cpp src/core/Input.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_core_tests
+	$(CXX) $(CXXFLAGS) tests/test_cpu.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cpu_tests
+	$(CXX) $(CXXFLAGS) tests/test_video.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_video_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp04.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp05.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp05_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp07.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp07_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp06.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp06_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp08.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp08_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp09.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp09_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp10.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp10_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp11.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp11_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp12.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp12_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp13.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp13_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp14.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp14_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp15.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp15_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp16.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp16_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp17.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp17_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp18.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp18_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp19.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp19_tests
+	$(CC) -std=c11 -Wall -Wextra -Iinclude tests/test_abi.c -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_abi_tests
+	./build/cipher5200_core_tests
+	./build/cipher5200_cpu_tests
+	./build/cipher5200_abi_tests
+	./build/cipher5200_video_tests
+	./build/cipher5200_hardware_tests
+	./build/cipher5200_hardware_cp05_tests
+	./build/cipher5200_hardware_cp06_tests
+	./build/cipher5200_hardware_cp07_tests
+	./build/cipher5200_hardware_cp08_tests
+	./build/cipher5200_hardware_cp09_tests
+	./build/cipher5200_hardware_cp10_tests
+	./build/cipher5200_hardware_cp11_tests
+	./build/cipher5200_hardware_cp12_tests
+	./build/cipher5200_hardware_cp13_tests
+	./build/cipher5200_hardware_cp14_tests
+	./build/cipher5200_hardware_cp15_tests
+	./build/cipher5200_hardware_cp16_tests
+	./build/cipher5200_hardware_cp17_tests
+	./build/cipher5200_hardware_cp18_tests
+	./build/cipher5200_hardware_cp19_tests
+	python3 tests/test_zip_loader_cp20.py build/libCipher5200.so
+clean:
+	rm -rf build

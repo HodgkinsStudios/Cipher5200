@@ -1,0 +1,40 @@
+# Cipher5200 — Shared Core and Portable C ABI
+
+**ABI version:** `1` (`CIPHER5200_ABI_VERSION`). The standalone emulator core is compiled to **`libCipher5200.so`**, independently of the native X11 frontend. The C++ implementation is internal and ABI-unstable; only the declarations in `include/Cipher5200/cipher5200.h` are the public C interface.
+
+## Ownership and lifetime
+
+`cipher5200_create(data_directory)` returns an opaque handle; pair it with `cipher5200_destroy()`. Use `NULL` to select `~/.local/share/HodgkinsStudios/Cipher5200`. Calls on one handle must be serialized by the client; the handle is **not thread-safe**. `cipher5200_last_message()` returns borrowed text, valid until the next modifying call; callers do not own returned pointers. Error conditions return zero where defined by the header and do not throw across the ABI boundary.
+
+## Core operations
+
+| Operations | Function(s) |
+|---|---|
+| Version and instance | `cipher5200_abi_version`, `cipher5200_create`, `cipher5200_destroy` |
+| Firmware and cartridge | `cipher5200_import_bios`, `cipher5200_load_installed_bios`, `cipher5200_load_rom`, `cipher5200_reset` |
+| Status | `cipher5200_last_message`, `cipher5200_has_bios`, `cipher5200_has_rom`, `cipher5200_frames` |
+| Emulation | `cipher5200_set_paused`, `cipher5200_is_paused`, `cipher5200_run_frame`, `cipher5200_step`, `cipher5200_peek`, `cipher5200_cpu_state` |
+| Input | `cipher5200_set_button` with action indices `0..20` |
+| Video | `cipher5200_video_width`, `cipher5200_video_height`, `cipher5200_copy_video` |
+| Audio | `cipher5200_audio_sample_rate`, `cipher5200_drain_audio` |
+
+**Video:** 320×240 packed `0xAARRGGBB`, 32-bit host-endian, 320-pixel stride; `copy_video` needs a buffer of at least 76,800 pixels. **Audio:** signed 16-bit mono host-endian PCM at 44,100 Hz, drained from a bounded FIFO; neither output is hardware-fidelity certified. `cipher5200_run_frame` advances an **approximate** execution budget, not a certified visually correct frame.
+
+### Logical actions
+
+- `0..3`: Up, Down, Left, Right
+- `4..5`: Bottom Fire, Top Fire
+- `6..8`: Start, Pause, Reset
+- `9..18`: Keypad `0..9`
+- `19..20`: Keypad `*`, `#`
+
+Input mappings, gamepad detection and keyboard assignment belong to the X11 frontend; core receives abstract actions. The `.zip` loader is in the shared core and requires `zlib` at runtime. The C ABI signatures and public version remain unchanged through the v0.1 GitHub preparation checkpoint.
+
+## Example integration
+
+```bash
+cc -std=c11 -Iinclude my_client.c -Lbuild -lCipher5200 \
+  -Wl,-rpath,'$ORIGIN' -o build/my_client
+```
+
+Keep the client beside `libCipher5200.so`, or set a suitable runtime library search path. The existing C11 integration test is `tests/test_abi.c`. The X11 frontend uses the same shared library through `src/frontend/CoreClient.hpp`.
