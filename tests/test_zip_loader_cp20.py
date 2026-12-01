@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory(prefix="cipher5200_zip_cp20_") as temp:
         assert "GAME.ROM" in load(handle,root/'deflate.ZIP',True)
         assert lib.cipher5200_peek(handle,0x8000)==0x4c
         # Type 16 header inside ZIP still follows the CART header decoder.
-        header=b"CART"+struct.pack(">I",16)+bytes(8)
+        header=b"CART"+struct.pack(">II",16,sum(rom))+bytes(4)
         archive(root/'header.zip',[("header.CAR",header+rom)])
         load(handle,root/'header.zip',True)
         assert lib.cipher5200_peek(handle,0x8000)==0x78

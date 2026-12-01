@@ -37,6 +37,21 @@ test: $(CORE)
 	$(CXX) $(CXXFLAGS) tests/test_hardware_cp17.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp17_tests
 	$(CXX) $(CXXFLAGS) tests/test_hardware_cp18.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp18_tests
 	$(CXX) $(CXXFLAGS) tests/test_hardware_cp19.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_hardware_cp19_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp26.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp26_tests
+	$(CXX) $(CXXFLAGS) tests/test_cpu_bus_cp26.cpp src/core/Cpu6502C.cpp -o build/cipher5200_cpu_bus_cp26_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp25.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp25_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp24.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp24_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp23.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp23_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp27.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp27_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp28.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp28_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp30.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp30_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp31.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp31_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp32.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp32_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp33.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp33_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp34.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp34_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp36.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp36_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp37.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp37_tests
+	$(CXX) $(CXXFLAGS) tests/test_hardware_cp40.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cp40_tests
 	$(CC) -std=c11 -Wall -Wextra -Iinclude tests/test_abi.c -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_abi_tests
 	./build/cipher5200_core_tests
 	./build/cipher5200_cpu_tests
@@ -58,6 +73,21 @@ test: $(CORE)
 	./build/cipher5200_hardware_cp17_tests
 	./build/cipher5200_hardware_cp18_tests
 	./build/cipher5200_hardware_cp19_tests
+	./build/cipher5200_cp23_tests
+	./build/cipher5200_cp24_tests
+	./build/cipher5200_cp25_tests
+	./build/cipher5200_cp26_tests
+	./build/cipher5200_cpu_bus_cp26_tests
+	./build/cipher5200_cp27_tests
+	./build/cipher5200_cp28_tests
+	./build/cipher5200_cp30_tests
+	./build/cipher5200_cp31_tests
+	./build/cipher5200_cp32_tests
+	./build/cipher5200_cp33_tests
+	./build/cipher5200_cp34_tests
+	./build/cipher5200_cp36_tests
+	./build/cipher5200_cp37_tests
+	./build/cipher5200_cp40_tests
 	python3 tests/test_zip_loader_cp20.py build/libCipher5200.so
 clean:
 	rm -rf build

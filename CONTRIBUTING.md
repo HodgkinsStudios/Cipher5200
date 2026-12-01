@@ -4,8 +4,8 @@ Thanks for helping improve Cipher5200. The emulator is experimental, and changes
 
 ## Before proposing changes
 
-1. Read the [accuracy audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) and [architecture](docs/ARCHITECTURE.md).
-2. Build using `./scripts/build.sh --test`. Ensure the existing **21 CTest groups pass** before and after your change.
+1. Read the [accuracy audit](docs/ACCURACY.md) and [architecture](docs/ARCHITECTURE.md).
+2. Build using `./scripts/build.sh --test`. Ensure the existing **36 CTest groups pass** before and after your change.
 3. Add or update deterministic, redistributable tests for bug fixes and hardware behavior. Prefer minimal synthetic fixtures and source-grounded evidence over bundled commercial ROMs.
 4. Describe the affected hardware register/timing behavior, expected results, observed results and verification environment in a pull request.
 5. Keep the native X11 frontend, standalone shared core, C ABI v1, Makefile and Code::Blocks compatibility intact unless an explicitly scoped change is approved.

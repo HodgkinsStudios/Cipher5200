@@ -6,7 +6,8 @@ namespace cipher5200 {
 void Pokey::reset() noexcept {
     registers.fill(0);
     irqStatus=0xff; irqEnable=0;
-    keyCode=0xff; skStatus=0xff; activeKey=-1; topTrigger=false;
+    keyCode=0xff; skStatus=0xff; keypadPins.fill(false);
+    keyboardCounter=keyboardCompare=keyboardState=0; topTrigger=controlLatch=false;
     randomState=0x1ffff;
     poly4=0; poly5=0; poly9=0x1ff; poly17=0x1ffff;
     polyPhases.fill(0);
@@ -25,9 +26,13 @@ void Pokey::startPotScan(const std::array<bool,21>& buttons, bool enabled) noexc
     if (enabled) {
         // 5200 controller 0: POT0 = horizontal, POT1 = vertical.
         // Max reading means right/down, min means left/up.
-        potTargets[0] = buttons[2] ? 16 : buttons[3] ? 208 : 112;
-        potTargets[1] = buttons[0] ? 16 : buttons[1] ? 208 : 112;
+        potTargets[0] = buttons[2] ? 1 : buttons[3] ? 228 : 112;
+        potTargets[1] = buttons[0] ? 1 : buttons[1] ? 228 : 112;
     }
+    startPotScanTargets(potTargets);
+}
+void Pokey::startPotScanTargets(const std::array<uint8_t,8>& targets) noexcept {
+    potTargets=targets;
     potValues.fill(0);
     allPot=0xff;
     potScanlines=0;
@@ -35,25 +40,49 @@ void Pokey::startPotScan(const std::array<bool,21>& buttons, bool enabled) noexc
     potScanning=true;
 }
 void Pokey::observeKeypad(const std::array<bool,21>& buttons) noexcept {
-    // Keyboard matrix input abstraction: current frontend has one keypad.
-    // Scan-code table preserves the historical 5200 input configuration.
+    keypadPins=buttons;
+}
+void Pokey::keyboardScanTick() noexcept {
     constexpr int codes[21]={-1,-1,-1,-1,-1,-1,12,8,4,2,15,14,13,11,10,9,7,6,5,3,1};
-    int selected=-1;
-    for (unsigned i=6;i<buttons.size();++i) {
-        if (buttons[i]) { selected=codes[i]; break; }
+    const auto counter=keyboardCounter;
+    keyboardCounter=(counter+1)&63;
+    const bool top=keypadPins[5];
+    if (counter==0) controlLatch=top;
+    if (counter==0x10) skStatus=static_cast<uint8_t>(top?skStatus&~8u:skStatus|8u);
+    if (counter==0x30) {
+        if (top && !topTrigger && (irqEnable&0x80)) irqStatus&=~0x80u;
+        topTrigger=top;
     }
-    const bool top=buttons[5];
-    if (selected>=0) {
-        keyCode=static_cast<uint8_t>((selected<<1)|(top?0x40:0));
-        skStatus=static_cast<uint8_t>(skStatus & ~4u); // active-low KEYDOWN
-        if (selected!=activeKey && (irqEnable&0x40)) irqStatus=static_cast<uint8_t>(irqStatus&~0x40u);
-    } else {
-        skStatus=static_cast<uint8_t>(skStatus | 4u);
-        if (top) keyCode=0x40;
+    bool down=false;
+    for (unsigned i=6;i<keypadPins.size();++i)
+        if (keypadPins[i] && ((counter>>1)&15)==codes[i]) { down=true; break; }
+    // K0 and K5 are not connected on the 5200 keypad. Each key is
+    // therefore visible as four codes, and the normal keyboard debounce
+    // logic must be disabled to recognize the adjacent code pairs.
+    const bool match=!(registers[15]&1u) || counter==keyboardCompare;
+    switch (keyboardState) {
+    case 0:
+        if (down) { keyboardCompare=counter; keyboardState=1; }
+        break;
+    case 1:
+        if (match) {
+            if (down) {
+                keyboardState=3; skStatus&=~4u;
+                keyCode=static_cast<uint8_t>(counter | (controlLatch?0x80:0) | ((skStatus&8)?0:0x40));
+                if (irqEnable&0x40) {
+                    if (!(irqStatus&0x40)) skStatus&=~0x40u;
+                    irqStatus&=~0x40u;
+                }
+            } else keyboardState=0;
+        } else if (down) keyboardState=0;
+        break;
+    case 3:
+        if (match && !down) keyboardState=2;
+        break;
+    case 2:
+        if (match && !down) { keyboardState=0; skStatus|=4u; }
+        break;
     }
-    if (top && !topTrigger && (irqEnable&0x80)) irqStatus=static_cast<uint8_t>(irqStatus&~0x80u);
-    activeKey=selected;
-    topTrigger=top;
 }
 // POKEY counters have a +4 fast-clock divider offset, with an additional
 // three cycles through a 16-bit chained counter. For slower clocks, the
@@ -264,6 +293,7 @@ void Pokey::write(uint8_t reg,uint8_t value) noexcept {
     } else if (reg==0x0a) {
         skStatus=static_cast<uint8_t>(skStatus|0xe0u);
     } else if (reg==0x0f) {
+        if (!(value&2u)) { keyboardCounter=keyboardState=0; skStatus|=4u; }
         if ((value&3u)==0) {
             // SKCTL oscillator initialization; all countdowns are halted.
             timersStarted=false;
@@ -289,22 +319,19 @@ void Pokey::write(uint8_t reg,uint8_t value) noexcept {
     // Register writes may change volume, filters or waveform latch.
     currentMix=instantaneousSample();
 }
-void Pokey::advance(uint32_t cycles) noexcept {
-    if (potScanning) {
-        const uint32_t divisor=(registers[15]&4u)?1u:114u;
-        const uint32_t total=uint32_t(potCycles)+cycles;
-        const uint32_t elapsed=total/divisor;
-        potCycles=static_cast<uint16_t>(total%divisor);
-        potScanlines=static_cast<uint16_t>(std::min<uint32_t>(228u,uint32_t(potScanlines)+elapsed));
-        for (unsigned i=0;i<8;++i) {
-            if (!(allPot&(1u<<i))) continue;
-            if (potScanlines >= potTargets[i]) {
-                potValues[i]=potTargets[i];
-                allPot=static_cast<uint8_t>(allPot&~(1u<<i));
-            } else potValues[i]=static_cast<uint8_t>(potScanlines);
-        }
-        if (potScanlines>=228u) potScanning=false;
+void Pokey::potTick(uint32_t elapsed) noexcept {
+    if (!potScanning) return;
+    potScanlines=static_cast<uint16_t>(std::min<uint32_t>(228u,uint32_t(potScanlines)+elapsed));
+    for (unsigned i=0;i<8;++i) {
+        if (!(allPot&(1u<<i))) continue;
+        if (potScanlines>=potTargets[i]) {
+            potValues[i]=potTargets[i];
+            allPot=static_cast<uint8_t>(allPot&~(1u<<i));
+        } else potValues[i]=static_cast<uint8_t>(potScanlines);
     }
+    if (potScanlines>=228u) potScanning=false;
+}
+void Pokey::advance(uint32_t cycles) noexcept {
     // Event-driven 1.789773 MHz scheduler. Audio integration must account
     // for the last tick of a timer edge with the *new* waveform state. This
     // preserves the old per-clock scheduler exactly for a fixed register
@@ -322,7 +349,14 @@ void Pokey::advance(uint32_t cycles) noexcept {
                 if (timerRemaining[ch]) step=std::min(step,timerRemaining[ch]);
             }
         }
+        const bool keyboardEnabled=(registers[15]&2u)!=0;
+        const bool fastPot=(registers[15]&4u)!=0;
+        const bool slowPot=potScanning && !fastPot && clocksActive;
+        if (keyboardEnabled || slowPot) step=std::min(step,slow15UntilPulse);
         if (serialTransmitting) step=std::min(step,serialCountdown);
+        if (keyboardEnabled && step==slow15UntilPulse) keyboardScanTick();
+        if (fastPot) potTick(step);
+        else if (slowPot && step==slow15UntilPulse) potTick(1);
         if (clocksActive) advancePolynomials(step);
         masterCycles+=step;
         cycles-=step;

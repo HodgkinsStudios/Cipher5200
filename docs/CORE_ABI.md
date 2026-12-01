@@ -14,7 +14,7 @@
 | Firmware and cartridge | `cipher5200_import_bios`, `cipher5200_load_installed_bios`, `cipher5200_load_rom`, `cipher5200_reset` |
 | Status | `cipher5200_last_message`, `cipher5200_has_bios`, `cipher5200_has_rom`, `cipher5200_frames` |
 | Emulation | `cipher5200_set_paused`, `cipher5200_is_paused`, `cipher5200_run_frame`, `cipher5200_step`, `cipher5200_peek`, `cipher5200_cpu_state` |
-| Input | `cipher5200_set_button` with action indices `0..20` |
+| Input | `cipher5200_set_button`, `cipher5200_set_port_connected`, `cipher5200_set_port_button`, `cipher5200_set_analog` |
 | Video | `cipher5200_video_width`, `cipher5200_video_height`, `cipher5200_copy_video` |
 | Audio | `cipher5200_audio_sample_rate`, `cipher5200_drain_audio` |
 
@@ -28,7 +28,7 @@
 - `9..18`: Keypad `0..9`
 - `19..20`: Keypad `*`, `#`
 
-Input mappings, gamepad detection and keyboard assignment belong to the X11 frontend; core receives abstract actions. The `.zip` loader is in the shared core and requires `zlib` at runtime. The C ABI signatures and public version remain unchanged through the v0.1 GitHub preparation checkpoint.
+Input mappings, gamepad detection and keyboard assignment belong to the X11 frontend; core receives abstract actions. The `.zip` loader is in the shared core and requires `zlib` at runtime. The original C ABI v1 signatures and version are retained. The v1 API also provides three additive functions: `set_port_connected(handle, port, connected)` for ports 0–3 (only port 0 connected by default), `set_port_button(handle, port, action, pressed)` for the same action indices, and `set_analog(handle, port, axis, value)` for axes 0=horizontal, 1=vertical, signed 16-bit values −32768..32767. A digital direction overrides the corresponding analog axis while held. Current X11 frontend handles one active gamepad; four-port support is in the core. `peek` reads cartridge mapping without switching banks. `step` returns elapsed wall-clock slots including DMA stalls.
 
 ## Example integration
 

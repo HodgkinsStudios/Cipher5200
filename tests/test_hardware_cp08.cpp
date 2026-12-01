@@ -45,14 +45,15 @@ int main() {
     // New keypad presses and top trigger produce active-low IRQST bits;
     // IRQEN gates the CPU IRQ line but not status latches.
     {
-        Bus b;b.reset();b.write(0xe80e,0xc0);
+        Bus b;b.reset();b.write(0xe80e,0xc0);b.write(0xe80f,2);
         b.setButton(10,true); // key 1
-        assert(b.read(0xe809)==30 && (b.read(0xe80e)&0x40)==0);
+        b.pokey.advance(83+31*114);b.cpu.setIrq(b.pokey.irqActive());
+        assert((b.read(0xe809)&0x1e)==30 && (b.read(0xe80e)&0x40)==0);
         assert((b.read(0xe80f)&4)==0 && b.cpu.irqLevel);
         b.write(0xe80e,0);assert(!b.cpu.irqLevel);
-        b.setButton(10,false);assert((b.read(0xe80f)&4)!=0);
-        assert(b.read(0xe809)==30); // KBCODE stays latched
-        b.write(0xe80e,0x80);b.setButton(5,true);
+        b.setButton(10,false);b.pokey.advance(2*114);assert((b.read(0xe80f)&4)!=0);
+        assert((b.read(0xe809)&0x1e)==30); // KBCODE stays latched
+        b.write(0xe80e,0x80);b.setButton(5,true);b.pokey.advance(64*114);b.cpu.setIrq(b.pokey.irqActive());
         assert((b.read(0xe80e)&0x80)==0 && b.cpu.irqLevel);
         b.setButton(5,false);b.reset();assert(b.read(0xe809)==0xff);
     }

@@ -1,0 +1,23 @@
+# Hardware accuracy and limitations
+
+Cipher5200 v0.2 is a pre-alpha implementation of the Atari 5200. It is not cycle-exact, and startup compatibility is distinct from hardware fidelity.
+
+| Subsystem | Current implementation | Remaining work |
+|---|---|---|
+| 6502C CPU | All 151 official encodings, 242/256 total recognized encodings; decimal flags, dummy bus accesses, interrupt polling and bus synchronization | Exact reset, late interrupt overlap, unstable undocumented instructions and hardware JAM behavior |
+| Memory and cartridges | 16 KiB RAM, mandatory 2 KiB BIOS, ANTIC $D400–$D4FF, cartridge maps through 512 KiB, CART validation, side-effect-free debug peek | Open bus, power-on state, raw mapper ambiguity and additional hardware variants |
+| ANTIC | Display-list operands, scheduled normal DMA, character and bitmap fetching, vertical and horizontal scroll, DLI/VBI, suspended display-list sequencing | Abnormal DMA, fine register-latch timing and contention |
+| GTIA | Incremental raster spans, player/missile shifting, priorities, collisions, special modes 9–11 | Exact colour clocks, raster transitions, collision edge cases, NTSC artifacting and calibrated palette |
+| POKEY | Four channels, timer IRQ, linked channels, polynomial noise, filters, timed keypad and POT scans, partial serial behavior | Divider and serial edge timing, analog waveform fidelity and real-device comparisons |
+| Controllers | Four core ports, eight POT channels, nominal 1–228 range, keypad, fire, continuous analog and digital overrides | Physical calibration, trackball, simultaneous multiplayer frontend controllers |
+| Frontend | Native X11; keyboard and one active gamepad, audio via optional PulseAudio runtime | Physical device testing, portability and performance profiling |
+
+## Verification boundaries
+
+The independent Klaus Dormann NMOS 6502 functional test passed during CP35/CP36 (success loop `$3469`, 30,646,177 instructions); it was not rerun for v0.2 preparation. The production CPU is unchanged from that checkpoint. Internal tests cover 524,288 arithmetic combinations and representative bus and interrupt sequences. No external ROM or BIOS data is included.
+
+The v0.2 release candidate preserves the CP40 hardware implementation. See [Compatibility](COMPATIBILITY.md) for the fresh full-ROM survey, [Testing](TESTING.md) for its reproduction and [Changelog](../CHANGELOG.md) for changes since v0.1. No claim of exact audio/video reproduction, full-game playability or locked full speed is made.
+
+## References
+
+Hardware development used the Altirra Hardware Reference Manual, Atari 5200 technical/developer documentation, historical Atari800 5200 memory decoding and NMOS 6502 instruction/interrupt references. The nominal analog endpoints are not physical calibration measurements. Future fixes should reproduce hardware behavior generally, not rely on title-specific exceptions.

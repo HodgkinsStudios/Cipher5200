@@ -27,39 +27,62 @@ struct Video {
     std::array<uint32_t, Width * Height> pixels{};
     // Ephemeral playfield-identity mask for the scanline being composed.
     std::array<uint8_t, Width> playfieldMask{};
-    void clear() noexcept { pixels.fill(0xff000000u); playfieldMask.fill(0); }
+    // Hires data and GTIA special-mode input are separate from collision IDs.
+    std::array<uint8_t, Width> hiresMask{}, specialCode{};
+    void clear() noexcept { pixels.fill(0xff000000u); playfieldMask.fill(0); hiresMask.fill(0); specialCode.fill(0xff); }
     void drawScanline(uint16_t scanline, uint8_t mode, uint16_t screenAddress,
-                      uint8_t row, const Bus& bus, uint8_t dmaWidth=2, int horizontalScroll=0) noexcept;
+                      uint8_t row, const Bus& bus, uint8_t dmaWidth=2, int horizontalScroll=0, unsigned first=0, unsigned last=Width,
+                      const std::array<uint8_t,32>* raster=nullptr) noexcept;
 };
 
 struct Antic {
     std::array<uint8_t, 16> registers{};
     void reset() {
         registers.fill(0); scanline = 0; remainder = 0; nmiStatus = 0;
-        listPC = 0; screenAddress = 0; activeMode = 0; activeRow = 0;
+        listPC = 0; screenAddress = 0; activeMode = 0; activeRow = 0; rowStart=0;
         lineHeight = 0; lineBytes = 0; dli = false; waitingVblank = false;
         wsyncRequested = false; listStarted = false; activeHScroll=false; activeVScroll=false;
-        charCache.fill(0); charCacheValid=false; dmaFraction=0; dmaStolenTotal=0;
+        charCache.fill(0); glyphCache.fill(0); glyphFetched.fill(false); charCacheValid=false; dmaStolenTotal=0;
+        scanlinePrepared=false; drawEnabled=false; lineNmi=0; displayListFetches=0; dlInstruction=dlAddressLow=0; lineDmaSlots=9; dmaMask.fill(0); dmaIndex.fill(0); rasterX=0; rasterInitialized=false; rasterEventCount=0;
     }
     void advance(uint32_t wallCycles, Bus& bus) noexcept;
-    // Approximate ANTIC bus arbitration, returning CPU+DMA wall-clock slots.
-    // A constant scanline DMA estimate is used, NOT exact bus cycle phases.
+    // Normal-mode per-slot DMA arbitration; scanline-latched registers/data.
     uint32_t advanceCpu(uint32_t cpuCycles, Bus& bus) noexcept;
-    uint8_t estimatedDmaSlots() const noexcept;
+    void buildDmaMask() noexcept;
+    void performDmaSlot(unsigned slot, Bus& bus) noexcept;
+    void prepareScanline(Bus& bus) noexcept;
+    void renderScanline(Bus& bus) noexcept;
+    void syncRaster(Bus& bus) noexcept;
+    void renderTo(Bus& bus,unsigned end) noexcept;
+    void rasterWrite(Bus& bus,uint8_t reg,uint8_t value) noexcept;
+    void renderSpan(Bus& bus,unsigned end) noexcept;
     void finishScanline(Bus& bus) noexcept;
-    void fetchDisplayList(Bus& bus) noexcept;
+    void fetchDisplayList(Bus& bus, unsigned slot) noexcept;
+    void decodeDisplayInstruction(uint8_t instruction) noexcept;
     uint16_t scanline = 0;
     uint16_t remainder = 0;
     uint8_t nmiStatus = 0;
     uint16_t listPC = 0, screenAddress = 0;
-    uint8_t activeMode = 0, activeRow = 0, lineHeight = 0, lineBytes = 0;
+    uint8_t activeMode = 0, activeRow = 0, rowStart=0, lineHeight = 0, lineBytes = 0;
     bool activeHScroll = false, activeVScroll = false;
-    std::array<uint8_t,48> charCache{};
+    std::array<uint8_t,48> charCache{}, glyphCache{};
+    std::array<bool,48> glyphFetched{};
     bool charCacheValid=false;
-    uint32_t dmaFraction=0;
+    bool scanlinePrepared=false, drawEnabled=false;
+    uint8_t lineNmi=0, displayListFetches=0, lineDmaSlots=9;
+    uint8_t dlInstruction=0, dlAddressLow=0;
+    unsigned rasterX=0;
+    bool rasterInitialized=false;
+    struct RasterEvent { unsigned x; uint8_t reg, value, mask; };
+    unsigned rasterEventCount=0;
+    std::array<RasterEvent,64> rasterEvents{};
+    std::array<uint8_t,32> rasterRegisters{};
+    void queueRasterEvent(int x,uint8_t reg,uint8_t value,uint8_t mask) noexcept;
+    enum DmaKind : uint8_t { Refresh=1, DisplayList=2, PlayerMissile=4, Playfield=8, Glyph=16 };
+    std::array<uint8_t,114> dmaMask{}, dmaIndex{};
     uint64_t dmaStolenTotal=0;
     bool dli = false, waitingVblank = false, wsyncRequested = false, listStarted = false;
-    // Scanline-level display-list simulation; DMA bus stealing and precise scroll timing pending.
+    // Normal playfield/glyph/P-M fetches use their assigned slots. DL decode and raster output still use batch processing.
 
 };
 struct Gtia {
@@ -68,10 +91,14 @@ struct Gtia {
     std::array<uint8_t, 32> registers{};
     std::array<uint8_t, 16> collisions{};
     std::array<uint8_t, 4> triggerLatch{};
-    void reset() noexcept { registers.fill(0); collisions.fill(0); triggerLatch.fill(1); }
-    void observeTriggers(const std::array<bool,21>& buttons) noexcept;
+    struct SpriteShift { uint8_t data=0, bitsLeft=0, phase=0; };
+    std::array<SpriteShift,8> spriteShift{};
+    void reset() noexcept { registers.fill(0); collisions.fill(0); triggerLatch.fill(1); spriteShift.fill({}); }
+    void observeTriggers(const std::array<bool,4>& triggers) noexcept;
     void fetchPlayerMissile(uint16_t scanline, const Bus& bus) noexcept;
-    void compositeScanline(uint16_t scanline, Bus& bus) noexcept;
+    void fetchPlayerMissileSlot(uint16_t scanline, unsigned slot, const Bus& bus) noexcept;
+    void compositeScanline(uint16_t scanline, Bus& bus,unsigned first=0,unsigned last=Video::Width,
+                           const std::array<uint8_t,32>* raster=nullptr) noexcept;
 };
 struct Pokey {
     std::array<uint8_t, 16> registers{};
@@ -85,8 +112,9 @@ struct Pokey {
     // active-low: bit 6 keypad, bit 7 top trigger/BREAK.
     uint8_t keyCode=0xff;
     uint8_t skStatus=0xff;
-    int activeKey=-1;
-    bool topTrigger=false;
+    std::array<bool,21> keypadPins{};
+    uint8_t keyboardCounter=0, keyboardCompare=0, keyboardState=0;
+    bool topTrigger=false, controlLatch=false;
     void observeKeypad(const std::array<bool,21>& buttons) noexcept;
     std::array<uint32_t,4> timerRemaining{};
     std::array<uint64_t,4> timerEvents{};
@@ -98,6 +126,7 @@ struct Pokey {
     uint16_t potScanlines = 0, potCycles = 0;
     bool potScanning = false;
     void startPotScan(const std::array<bool,21>& buttons, bool enabled) noexcept;
+    void startPotScanTargets(const std::array<uint8_t,8>& targets) noexcept;
     uint8_t readPot(unsigned index) const noexcept { return index<8 ? potValues[index] : 0xff; }
     static constexpr uint32_t SampleRate = 44100;
     size_t drainAudio(int16_t* out, size_t capacity) noexcept;
@@ -147,6 +176,8 @@ private:
     void startSerialFrame() noexcept;
     void serialBitEvent() noexcept;
     void timerPulse(unsigned channel) noexcept;
+    void keyboardScanTick() noexcept;
+    void potTick(uint32_t count) noexcept;
     int16_t instantaneousSample() const noexcept;
     void queueSample() noexcept;
     uint32_t period(unsigned channel) const noexcept;
@@ -159,14 +190,34 @@ public:
     static constexpr size_t RamSize = 16384;
     static constexpr size_t BiosSize = 2048;
     void installBios(const std::vector<uint8_t>& bytes);
-    enum class CartridgeType : uint8_t { Raw4K, Raw8K, OneChip16K, TwoChip16K, Standard32K, BountyBob40K, Unsupported };
+    enum class CartridgeType : uint8_t { Raw4K, Raw8K, OneChip16K, TwoChip16K, Standard32K, BountyBob40K, Unsupported, SuperCart };
     void installCartridge(const std::vector<uint8_t>& bytes, CartridgeType type = CartridgeType::Unsupported);
     CartridgeType cartridgeType() const noexcept { return cartType_; }
     bool cartridgeExecutable() const noexcept { return !cartridge_.empty() && cartType_ != CartridgeType::Unsupported; }
     void reset();
     void setButton(size_t index, bool pressed) noexcept;
+    void setPortButton(unsigned port, size_t index, bool pressed) noexcept;
+    void setPortConnected(unsigned port, bool connected) noexcept;
+    void setAnalog(unsigned port, unsigned axis, int16_t value) noexcept;
     uint8_t read(uint16_t address) const noexcept;
+    uint8_t peek(uint16_t address) const noexcept;
+    void refreshKeypad() noexcept;
+    void refreshTriggers() noexcept;
+    void startPotScan() noexcept;
+    const std::array<bool,21>& portButtons(unsigned port) const noexcept;
     void write(uint16_t address, uint8_t value) noexcept;
+    // CPU transactions are distinct from ANTIC DMA and debugger reads.
+    // During integrated execution, each bus access advances the shared clock.
+    uint8_t cpuRead(uint16_t address) noexcept {
+        if (cpuTimingActive_) clockCpuAccess(false,address);
+        return read(address);
+    }
+    void cpuWrite(uint16_t address,uint8_t value) noexcept {
+        if (cpuTimingActive_) clockCpuAccess(true);
+        write(address,value);
+    }
+    void beginCpuTiming() noexcept { cpuTimingActive_=true; cpuElapsed_=0; cpuAccessCount_=0; }
+    uint32_t finishCpuTiming(uint32_t executed) noexcept;
     bool hasBios() const noexcept { return biosLoaded_; }
     const std::vector<uint8_t>& cartridge() const noexcept { return cartridge_; }
     Cpu6502C cpu;
@@ -176,11 +227,20 @@ public:
     Pokey pokey;
     Video video;
 private:
+    void clockCpuAccess(bool write,uint16_t address=0) noexcept;
+    void drainWsync() noexcept;
+    void advancePeripherals(uint32_t wall) noexcept;
+    bool cpuTimingActive_=false;
+    uint32_t cpuElapsed_=0, cpuAccessCount_=0;
+    std::array<std::array<bool,21>,3> extraButtons_{};
+    std::array<bool,4> connected_{{true,false,false,false}};
+    std::array<std::array<int16_t,2>,4> analog_{};
     std::array<uint8_t, RamSize> ram_{};
     std::array<uint8_t, BiosSize> bios_{};
     std::vector<uint8_t> cartridge_;
     CartridgeType cartType_ = CartridgeType::Unsupported;
-    mutable uint8_t bobLowBank_ = 0, bobHighBank_ = 4;
+    mutable uint8_t bobLowBank_ = 0, bobHighBank_ = 4, superBank_=0;
+    void selectSuperBank(uint16_t address) const noexcept;
     bool biosLoaded_ = false;
 };
 
@@ -205,7 +265,10 @@ public:
     uint32_t stepInstruction() noexcept;
     uint64_t frameCount() const noexcept { return frames_; }
     void setButton(size_t index, bool pressed) noexcept { bus_.setButton(index, pressed); }
-    uint8_t peek(uint16_t address) const noexcept { return bus_.read(address); }
+    void setPortButton(unsigned port, size_t index, bool pressed) noexcept { bus_.setPortButton(port,index,pressed); }
+    void setPortConnected(unsigned port, bool connected) noexcept { bus_.setPortConnected(port,connected); }
+    void setAnalog(unsigned port, unsigned axis, int16_t value) noexcept { bus_.setAnalog(port,axis,value); }
+    uint8_t peek(uint16_t address) const noexcept { return bus_.peek(address); }
     const Video& video() const noexcept { return bus_.video; }
     size_t drainAudio(int16_t* output,size_t samples) noexcept { return bus_.pokey.drainAudio(output,samples); }
 private:

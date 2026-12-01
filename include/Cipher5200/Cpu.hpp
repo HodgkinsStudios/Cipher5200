@@ -9,10 +9,15 @@ struct Cpu6502C {
     bool halted = false;
     bool nmiPending = false;
     bool irqLevel = false;
+    // CLI/SEI/PLP change I after the instruction IRQ poll.
+    int8_t irqMaskOverride = -1;
+    // Polling is latched at the NMOS instruction's interrupt sample point.
+    bool stepping=false, pollValid=false, pollIRQ=false, pollNMI=false;
+    bool afterInterrupt=false;
     void resetState() noexcept { *this = Cpu6502C{}; }
-    uint32_t step(Bus& bus) noexcept; // instruction-granular; no bus-cycle timing or undocumented opcodes
-    void requestNmi() noexcept { nmiPending = true; }
-    void setIrq(bool asserted) noexcept { irqLevel = asserted; }
+    uint32_t step(Bus& bus) noexcept; // instruction execution with ordered bus transactions
+    void requestNmi() noexcept { nmiPending = true; if (!stepping) pollValid=false; }
+    void setIrq(bool asserted) noexcept { if (!stepping && irqLevel!=asserted) pollValid=false; irqLevel = asserted; }
     static bool isOfficialOpcode(uint8_t opcode) noexcept;
 };
 } // namespace cipher5200

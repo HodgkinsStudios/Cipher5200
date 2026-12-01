@@ -19,8 +19,8 @@ The scripts are independent and deliberately use **different CMake build directo
 ./scripts/build_emulator_only.sh      # executable + libCipher5200.so only
 ./build/emulator-only/Cipher5200
 
-./scripts/build.sh                    # emulator, core and 21 test targets
-./scripts/build.sh --test             # rebuild and run all 21 CTest groups
+./scripts/build.sh                    # emulator, core and 36 CTest groups
+./scripts/build.sh --test             # rebuild and run all 36 CTest groups
 ./build/full/Cipher5200
 ```
 
@@ -30,7 +30,7 @@ Both scripts accept `CIPHER5200_JOBS` (default `2`), `CIPHER5200_BUILD_TYPE` (de
 
 ```bash
 make -j2                       # native X11 executable and standalone shared core
-make test                      # builds and runs all 21 headless test groups
+make test                      # builds and runs all 36 headless test groups
 make clean                     # removes only the Makefile's build/ tree
 ./build/Cipher5200
 ```

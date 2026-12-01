@@ -1,22 +1,21 @@
 # Changelog
 
-This file records public-facing changes to **Cipher5200**. Internal checkpoint numbers identify development history, not separate end-user versions.
+## v0.2.0 — Pre-alpha (release candidate)
 
-## [Unreleased] — GitHub v0.1 preparation (15 November 2026)
+### Hardware and compatibility
+- Corrected NMOS decimal flags, CPU bus sequences and interrupt polling; expanded instruction coverage to 242 encodings.
+- Added shared CPU/ANTIC/POKEY timing, scheduled normal DMA and display-list, character, bitmap and player/missile fetches.
+- Added incremental raster rendering, sprite latching, corrected GTIA mixing and special modes, ANTIC reflection and scrolling, interrupt status bits and suspended DMA behavior.
+- Added 64–512 KiB Super Cart mappings, CART type 20 and checksum validation; improved general raw 16 KiB mapper inference and debugger reads.
+- Added four core controller ports, continuous analog input, timed POKEY keypad and potentiometer scans, and nominal full 1–228 POT range.
+- Corrected ANTIC register address decoding, resolving Bounty Bob's black screen; full POT range enables right rotation in the Doom demo. No title-specific core patches.
+- Expanded active regression coverage from 21 to 36 groups. Prior independent NMOS CPU functional test passed.
 
-### Documentation and packaging
-- Replaced the internal source index with a GitHub-ready README, including the Cipher5200 icon.
-- Added architecture, compatibility, development-status, contribution and release-checklist documentation.
-- Added continuous integration for Linux CMake builds, 21 deterministic tests, emulator-only build and Xvfb window smoke check.
-- Consolidated internal Google Drive handoff instructions outside the GitHub-ready source tree.
-- Preserved the C++17 core, native X11 frontend, C ABI v1, ROM/ZIP loader and existing tests without introducing emulator hardware changes.
+### Release preparation
+- Refreshed version metadata, logo-first README, public documentation and GitHub templates; removed historical checkpoint logs and superseded reports from the publication tree.
+- Retained the existing X11 application, C ABI v1, Code::Blocks projects, Makefile, CMake, both build scripts and all active regression tests.
+- See [Compatibility](docs/COMPATIBILITY.md) for the complete per-ROM v0.2 survey and its limits.
 
-## [0.1.0-pre-alpha] — Functional baseline (CP20/CP21)
+## v0.1.0 — Pre-alpha
 
-- Implemented a native X11 frontend with separate `libCipher5200.so` core and public C ABI v1.
-- Added BIOS loading, input mapping, common cartridge layouts and partial CPU, ANTIC, GTIA and POKEY emulation.
-- Added safe single-ROM ZIP loading (stored/Deflate, CRC validation, size and structural checks).
-- Consolidated 21 deterministic regression groups and cleaned generated/obsolete project files.
-- Audited source completeness; documented significant timing, graphics, audio and compatibility limitations.
-
-**Note:** `0.1.0-pre-alpha` denotes development maturity, not certification of game playability.
+Initial native X11 application, standalone shared core and C ABI v1, CPU/ANTIC/GTIA/POKEY emulation, BIOS import, common cartridge maps, single-ROM ZIP loading, configurable input and 21 regression groups.

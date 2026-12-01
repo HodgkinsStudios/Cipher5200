@@ -39,10 +39,10 @@ int main() {
         assert(b.cpu.nmiPending);
         b.antic.advance(114,b); // JVB: blank after mode F
         assert(b.video.pixels[320]==b.video.pixels[321]);
-        b.antic.advance(114*238,b);
+        b.antic.advance(114*238+8,b);
         assert((b.read(0xd40f)&0x40)!=0); // VBI NMI status
         b.write(0xd40f,0xff);
-        assert(b.read(0xd40f)==0);
+        assert(b.read(0xd40f)==0x1f);
         b.reset();
         assert(b.video.pixels[0]==0xff000000u && b.antic.scanline==0);
     }

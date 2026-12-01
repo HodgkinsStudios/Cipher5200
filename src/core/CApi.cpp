@@ -58,6 +58,15 @@ int cipher5200_cpu_state(const Cipher5200Handle* h, Cipher5200CPU* out) {
 void cipher5200_set_button(Cipher5200Handle* h, uint32_t index, int pressed) {
     if (h) h->system.setButton(index, pressed != 0);
 }
+void cipher5200_set_port_connected(Cipher5200Handle* h, uint32_t port, int connected) {
+    if (h) h->system.setPortConnected(port,connected!=0);
+}
+void cipher5200_set_port_button(Cipher5200Handle* h, uint32_t port, uint32_t index, int pressed) {
+    if (h) h->system.setPortButton(port,index,pressed!=0);
+}
+void cipher5200_set_analog(Cipher5200Handle* h, uint32_t port, uint32_t axis, int16_t value) {
+    if (h) h->system.setAnalog(port,axis,value);
+}
 uint32_t cipher5200_audio_sample_rate(void) { return cipher5200::Pokey::SampleRate; }
 size_t cipher5200_drain_audio(Cipher5200Handle* h, int16_t* output, size_t capacity) {
     return (h && output) ? h->system.drainAudio(output,capacity) : 0;

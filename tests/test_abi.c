@@ -60,6 +60,16 @@ int main(void) {
     assert(cipher5200_peek(h,0xc010)==0);
     cipher5200_set_button(h,4,0);
     assert(cipher5200_peek(h,0xc010)==1);
+    cipher5200_set_port_connected(h,3,1);
+    cipher5200_set_port_button(h,3,4,1);
+    assert(cipher5200_peek(h,0xc013)==0 && cipher5200_peek(h,0xc010)==1);
+    cipher5200_set_analog(h,3,0,-32768);
+    cipher5200_set_analog(h,3,1,32767);
+    cipher5200_set_port_connected(h,3,0);
+    assert(cipher5200_peek(h,0xc013)==1);
+    cipher5200_set_port_button(h,99,99,1);
+    cipher5200_set_analog(h,99,99,0);
+    cipher5200_set_port_connected(NULL,1,1);
     cipher5200_destroy(h);
     unlink(rom);unlink(bios);
     puts("PASS: C ABI creation, error handling, BIOS/ROM, stepping, reset, frame budget, pause, input");

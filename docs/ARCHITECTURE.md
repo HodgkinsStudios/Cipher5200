@@ -1,6 +1,6 @@
 # Architecture — Cipher5200
 
-**Version:** v0.1 pre-alpha · **Language:** C++17 · **Primary target:** Ubuntu Linux/X11
+**Version:** v0.2 pre-alpha · **Language:** C++17 · **Primary target:** Ubuntu Linux/X11
 
 Cipher5200 separates emulation logic from the presentation layer. The core is compiled as `libCipher5200.so`, and the Linux frontend links against the public C ABI rather than embedding the core into the windowing code.
 
@@ -47,4 +47,4 @@ For detailed functions, memory ownership and output formats, see [Core ABI](CORE
 
 ## What remains incomplete
 
-Graphics and audio use approximations; the frame budget is not an exact ANTIC/CPU cycle schedule. POKEY clock edges, GTIA priority/collision edge cases, cartridge variants and end-to-end gameplay require further verification. Read the [system audit](SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md), not this architectural diagram, for actual behavior and limitations.
+The CPU bus clock synchronizes POKEY and normal ANTIC DMA. ANTIC schedules refresh, display-list instruction and operand reads, player/missile and playfield/glyph DMA. CPU reads stall for DMA while writes progress. Incremental raster spans incorporate delayed GTIA writes, collision clears and sprite latches. POKEY clocks keypad and potentiometer scanning. Timing remains approximate at individual color-clock, subcycle and abnormal-DMA boundaries. The frame budget is 262 × 114 master-cycle slots with instruction overrun accounting, not proof of hardware-exact frames. See [Accuracy and limitations](ACCURACY.md).

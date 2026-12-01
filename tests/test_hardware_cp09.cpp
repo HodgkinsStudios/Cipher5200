@@ -30,6 +30,18 @@ int main() {
         assert(b.read(0xa386)==0x78); // mirrored second 8 KiB chip
         assert(b.read(0x4386)==0xff); // blank first chip
     }
+    // Both entry bytes can be valid instructions even when the first bank
+    // is data. Prefer a conventional interrupt-masked startup, while an
+    // explicit mapper remains authoritative.
+    {
+        auto rom=std::vector<uint8_t>(16384,0xff);
+        rom[0x386]=0xc0;rom[0x387]=0;rom[0x2386]=0x78;rom[0x2387]=0xa9;
+        rom[0x3ffe]=0x86;rom[0x3fff]=0x83;
+        auto b=setup(rom);assert(b.cartridgeType()==Bus::CartridgeType::TwoChip16K);
+        assert(b.read(0x8386)==0x78);
+        b.installCartridge(rom,Bus::CartridgeType::OneChip16K);
+        assert(b.cartridgeType()==Bus::CartridgeType::OneChip16K&&b.read(0x8386)==0xc0);
+    }
     // A normal one-chip 16 KiB game must not be switched to two-chip.
     {
         auto rom=std::vector<uint8_t>(16384,0xea);

@@ -129,6 +129,12 @@ struct Joystick {
             }
         }
     }
+    int magnitude(const cipher5200::GamepadBinding& b) const {
+        if (fd<0 || b.axis<0 || static_cast<size_t>(b.axis)>=axes.size()) return 0;
+        const int value=int(axes[b.axis])*b.direction;
+        constexpr int deadzone=2500;
+        return value<=deadzone?0:std::min(32767,(value-deadzone)*32767/(32767-deadzone));
+    }
     bool pressed(const cipher5200::GamepadBinding& b) const {
         if(fd<0) return false;
         if(b.button>=0 && static_cast<size_t>(b.button)<buttons.size()) return buttons[b.button];
@@ -184,7 +190,7 @@ public:
         bg_=color("#0e1420");surface_=color("#1e293b");accent_=color("#64b8ff");
         fg_=color("#f0f5ff");muted_=color("#a5b7cc");warning_=color("#f5cc78");
         main_=XCreateSimpleWindow(dpy_,RootWindow(dpy_,screen_),80,80,width_,height_,0,bg_,bg_);
-        XStoreName(dpy_,main_,"Cipher5200 v0.1 - X11");
+        XStoreName(dpy_,main_,"Cipher5200 v0.2 - X11");
         XSelectInput(dpy_,main_,ExposureMask|StructureNotifyMask|KeyPressMask|KeyReleaseMask|ButtonPressMask|FocusChangeMask);
         deleteAtom_=XInternAtom(dpy_,"WM_DELETE_WINDOW",False);
         XSetWMProtocols(dpy_,main_,&deleteAtom_,1);
@@ -263,7 +269,7 @@ private:
         label(back,18,28,"Cipher5200",fg_);
         label(back,170,28,"File",menu_==Menu::File?accent_:fg_);
         label(back,230,28,"Config",menu_==Menu::Config?accent_:fg_);
-        label(back,width_-172,28,"v0.1  |  X11",muted_);
+        label(back,width_-172,28,"v0.2  |  X11",muted_);
         fill(back,0,height_-38,width_,38,surface_);
         const std::string sound=audio_.ready()?"Audio: Pulse":"Audio: off";
         const std::string pad=joystick_.fd>=0?"Gamepad: connected":"Keyboard / no gamepad";
@@ -303,13 +309,20 @@ private:
         XFlush(dpy_);
     }
     void update() {
+        const bool inputActive=dialog_==Dialog::Closed;
+        for (unsigned axis=0;axis<2;++axis) {
+            const auto negative=axis==0?Action::Left:Action::Up;
+            const auto positive=axis==0?Action::Right:Action::Down;
+            const int value=joystick_.magnitude(bindings_.at(positive).pad)-joystick_.magnitude(bindings_.at(negative).pad);
+            system_.setAnalog(axis,inputActive?static_cast<int16_t>(value):0);
+        }
         for (size_t i=0;i<cipher5200::actionCount;++i) {
             const auto& b=bindings_.at(static_cast<Action>(i));
             // Preserve keyboard as an input even when a gamepad is attached.
             // X11 KeySym ASCII/Return/Shift values are kept in the v1 config.
-            bool held=pressedKeys_.count(b.key)!=0 || joystick_.pressed(b.pad);
+            bool held=pressedKeys_.count(b.key)!=0 || ((i>=4 || b.pad.axis<0) && joystick_.pressed(b.pad));
             if(dialog_==Dialog::Input || dialog_==Dialog::File) held=false;
-            if(held!=previous_[i]) {system_.setButton(i,held);previous_[i]=held;}
+            system_.setButton(i,held); previous_[i]=held;
         }
         if(dialog_!=Dialog::Closed || system_.paused() || !system_.hasBios() || !system_.hasCartridge()) return;
         if(system_.runFrame()) {

@@ -50,6 +50,11 @@ CIPHER5200_API uint8_t cipher5200_peek(const Cipher5200Handle* handle, uint16_t 
 CIPHER5200_API int cipher5200_cpu_state(const Cipher5200Handle* handle, Cipher5200CPU* out);
 /* Input indices match documented order in docs/CORE_ABI.md. */
 CIPHER5200_API void cipher5200_set_button(Cipher5200Handle* handle, uint32_t action_index, int pressed);
+/* Additive ABI v1: ports 0..3, axes 0=horizontal, 1=vertical, signed full range.
+ * Port 0 is connected by default; connect others explicitly. */
+CIPHER5200_API void cipher5200_set_port_connected(Cipher5200Handle* handle, uint32_t port, int connected);
+CIPHER5200_API void cipher5200_set_port_button(Cipher5200Handle* handle, uint32_t port, uint32_t action_index, int pressed);
+CIPHER5200_API void cipher5200_set_analog(Cipher5200Handle* handle, uint32_t port, uint32_t axis, int16_t value);
 /* Additive ABI v1 extension: 320x240 32-bit ARGB pixels, stride 320 pixels.
  * Returns pixels copied or 0 for invalid args / insufficient output capacity.
  * The framebuffer holds scanline-level ANTIC graphics, NOT certified video accuracy.

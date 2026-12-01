@@ -8,7 +8,7 @@ enum class Op : uint8_t { Invalid, ADC, AND, ASL, BCC, BCS, BEQ, BIT, BMI, BNE, 
     CLC, CLD, CLI, CLV, CMP, CPX, CPY, DEC, DEX, DEY, EOR, INC, INX, INY, JMP, JSR, LDA, LDX, LDY,
     LSR, NOP, ORA, PHA, PHP, PLA, PLP, ROL, ROR, RTI, RTS, SBC, SEC, SED, SEI, STA, STX, STY,
     TAX, TAY, TSX, TXA, TXS, TYA,
-    SLO, RLA, SRE, RRA, DCP, ISC, LAX, SAX, ANC, ALR, AXS };
+    SLO, RLA, SRE, RRA, DCP, ISC, LAX, SAX, ANC, ALR, AXS, ARR, LAS, AHX, TAS, SHX, SHY };
 enum class Mode : uint8_t { Imp, Acc, Imm, Zp, Zpx, Zpy, Abs, Abx, Aby, Ind, Izx, Izy, Rel };
 struct Spec { Op op = Op::Invalid; Mode mode = Mode::Imp; uint8_t cycles = 0; bool page = false; bool official = false; };
 const std::array<Spec, 256>& table() {
@@ -169,8 +169,7 @@ const std::array<Spec, 256>& table() {
         add(0xFD,Op::SBC,Mode::Abx,4,true);
         add(0xFE,Op::INC,Mode::Abx,7);
         // Stable NMOS 6502C unofficial NOP families (also present on Atari
-        // 5200 hardware). Unstable JAM/KIL and combined read-modify-write
-        // opcodes remain unsupported; never silently treat them as NOP.
+        // 5200 hardware). JAM/KIL remain explicit halts; never silently treat them as NOP.
         const auto nop = [&](int code, Mode mode, int cycles, bool page=false) {
             t[static_cast<size_t>(code)] = {Op::NOP, mode,
                 static_cast<uint8_t>(cycles), page, false};
@@ -183,8 +182,7 @@ const std::array<Spec, 256>& table() {
         for (const int code : {0x1c,0x3c,0x5c,0x7c,0xdc,0xfc}) nop(code,Mode::Abx,4,true);
         // CP13: deterministic, widely used NMOS 6502 undocumented opcodes.
         // Combined RMW families perform the read/old-write/new-write bus
-        // sequence and are NOT emulated as NOPs. Undocumented unstable
-        // opcodes (e.g., XAA, AHX, TAS, SHX, SHY, LAS, ARR) remain rejected.
+        // sequence and are NOT emulated as NOPs. Some unstable undocumented opcodes still require hardware characterization.
         const auto illegal = [&](int code, Op op, Mode mode, int cycles, bool page=false) {
             t[static_cast<size_t>(code)] = {op,mode,static_cast<uint8_t>(cycles),page,false};
         };
@@ -218,6 +216,14 @@ const std::array<Spec, 256>& table() {
         illegal(0x2b,Op::ANC,Mode::Imm,2);
         illegal(0x4b,Op::ALR,Mode::Imm,2);
         illegal(0xcb,Op::AXS,Mode::Imm,2);
+        illegal(0x6b,Op::ARR,Mode::Imm,2);
+        illegal(0xbb,Op::LAS,Mode::Aby,4,true);
+        // Nominal NMOS high-byte-masked store behavior; RDY/DMA instability is not modeled.
+        illegal(0x93,Op::AHX,Mode::Izy,6);
+        illegal(0x9f,Op::AHX,Mode::Aby,5);
+        illegal(0x9b,Op::TAS,Mode::Aby,5);
+        illegal(0x9c,Op::SHY,Mode::Abx,5);
+        illegal(0x9e,Op::SHX,Mode::Aby,5);
         illegal(0xeb,Op::SBC,Mode::Imm,2); // immediate SBC alias
         return t;
     }();
@@ -228,10 +234,19 @@ constexpr uint8_t C=1, Z=2, I=4, D=8, B=16, U=32, V=64, N=128;
 bool Cpu6502C::isOfficialOpcode(uint8_t opcode) noexcept { return table()[opcode].official; }
 uint32_t Cpu6502C::step(Bus& bus) noexcept {
     if (halted) return 0;
-    auto rd = [&](uint16_t addr) -> uint8_t { return bus.read(addr); };
-    auto wr = [&](uint16_t addr, uint8_t val) { bus.write(addr,val); };
+    // Capture interrupt inputs at each completed CPU access. The last two
+    // snapshots allow normal penultimate-cycle polling; a short taken
+    // branch instead polls on its opcode fetch. A direct test/host line
+    // change between steps invalidates the old sample via the setters.
+    struct Poll { bool irq=false, nmi=false; } first{}, previous{}, last{};
+    unsigned access=0;
+    stepping=true;
+    struct EndStep { bool& value; ~EndStep(){value=false;} } endStep{stepping};
+    auto sample=[&](){ previous=last;last={irqLevel && !(p&I),nmiPending};if (++access==1) first=last; };
+    auto rd = [&](uint16_t addr) -> uint8_t { const auto v=bus.cpuRead(addr);sample();return v; };
+    auto wr = [&](uint16_t addr, uint8_t val) { bus.cpuWrite(addr,val);sample(); };
     auto fetch = [&]() -> uint8_t { const uint8_t v=rd(pc); pc=static_cast<uint16_t>(pc+1); return v; };
-    auto fetch16 = [&]() -> uint16_t { const uint8_t l=fetch(); return static_cast<uint16_t>(l | (uint16_t(fetch())<<8)); };
+    auto fetch16 = [&]() -> uint16_t { const uint8_t l=fetch(); const uint8_t hi=fetch(); return static_cast<uint16_t>(l | (uint16_t(hi)<<8)); };
     auto push = [&](uint8_t v) { wr(static_cast<uint16_t>(0x100|sp),v); sp=static_cast<uint8_t>(sp-1); };
     auto pop = [&]() -> uint8_t { sp=static_cast<uint8_t>(sp+1); return rd(static_cast<uint16_t>(0x100|sp)); };
     auto flag = [&](uint8_t f) -> bool { return (p&f)!=0; };
@@ -239,46 +254,63 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
     auto nz = [&](uint8_t v) { setFlag(Z,v==0); setFlag(N,(v&0x80)!=0); };
     auto interrupt = [&](uint16_t vector, bool software) {
         push(static_cast<uint8_t>(pc>>8)); push(static_cast<uint8_t>(pc));
+        // NMI may redirect an IRQ/BRK sequence during the first four bus
+        // cycles. The pushed flags still identify the original BRK/IRQ.
+        if (vector==0xfffe && nmiPending) { vector=0xfffa; nmiPending=false; }
         push(static_cast<uint8_t>(software ? (p|U|B) : ((p|U)&~B)));
         p = static_cast<uint8_t>((p|I|U)&~B);
-        pc = static_cast<uint16_t>(rd(vector) | (uint16_t(rd(static_cast<uint16_t>(vector+1)))<<8));
+        const auto lo=rd(vector); const auto hi=rd(static_cast<uint16_t>(vector+1));
+        pc = static_cast<uint16_t>(lo | (uint16_t(hi)<<8));
+        afterInterrupt=true;pollValid=false;
     };
-    if (nmiPending) { nmiPending = false; interrupt(0xfffa,false); cycles += 7; return 7; }
-    if (irqLevel && !flag(I)) { interrupt(0xfffe,false); cycles += 7; return 7; }
+    const bool irqMasked=irqMaskOverride<0?flag(I):irqMaskOverride!=0;
+    const bool acceptNMI=!afterInterrupt && (pollValid?pollNMI:nmiPending);
+    const bool acceptIRQ=!afterInterrupt && (pollValid?pollIRQ:(irqLevel && !irqMasked));
+    irqMaskOverride=-1;afterInterrupt=false;pollValid=false;
+    if (acceptNMI) { nmiPending = false; (void)rd(pc); (void)rd(pc); interrupt(0xfffa,false); cycles += 7; return 7; }
+    if (acceptIRQ) { (void)rd(pc); (void)rd(pc); interrupt(0xfffe,false); cycles += 7; return 7; }
     const uint8_t opcode=fetch();
     const Spec spec=table()[opcode];
     if (spec.op==Op::Invalid) { halted=true; return 0; } // halt, never silently treat undocumented opcode as NOP
-    uint16_t addr=0;
+    uint16_t addr=0, indexedBase=0;
     uint8_t value=0;
     bool crossed=false;
+    const bool indexedWrite=spec.op==Op::STA || spec.op==Op::STX || spec.op==Op::STY ||
+        (!spec.page && (spec.mode==Mode::Abx || spec.mode==Mode::Aby || spec.mode==Mode::Izy));
     const auto indexed = [&](uint16_t base, uint8_t index) -> uint16_t {
+        indexedBase=base;
         const uint16_t sum=static_cast<uint16_t>(base+index);
         crossed=(base & 0xff00)!=(sum & 0xff00);
+        if (crossed || indexedWrite) (void)rd(static_cast<uint16_t>((base&0xff00)|(sum&0xff)));
         return sum;
     };
     switch (spec.mode) {
-        case Mode::Imp: case Mode::Acc: break;
+        case Mode::Imp: case Mode::Acc: (void)rd(pc); break;
         case Mode::Imm: addr=pc++; break;
         case Mode::Zp: addr=fetch(); break;
-        case Mode::Zpx: addr=static_cast<uint8_t>(fetch()+x); break;
-        case Mode::Zpy: addr=static_cast<uint8_t>(fetch()+y); break;
-        case Mode::Abs: addr=fetch16(); break;
+        case Mode::Zpx: {const auto base=fetch(); (void)rd(base); addr=static_cast<uint8_t>(base+x); break;}
+        case Mode::Zpy: {const auto base=fetch(); (void)rd(base); addr=static_cast<uint8_t>(base+y); break;}
+        case Mode::Abs: if (spec.op!=Op::JSR) addr=fetch16(); else addr=fetch(); break;
         case Mode::Abx: addr=indexed(fetch16(),x); break;
         case Mode::Aby: addr=indexed(fetch16(),y); break;
         case Mode::Ind: {
             const uint16_t ptr=fetch16();
             // NMOS 6502 JMP ($xxFF) high-byte wrap bug.
-            addr=static_cast<uint16_t>(rd(ptr)|(uint16_t(rd(static_cast<uint16_t>((ptr&0xff00)|uint8_t(ptr+1))))<<8));
+            const auto lo=rd(ptr); const auto hi=rd(static_cast<uint16_t>((ptr&0xff00)|uint8_t(ptr+1)));
+            addr=static_cast<uint16_t>(lo|(uint16_t(hi)<<8));
             break;
         }
         case Mode::Izx: {
-            const uint8_t ptr=static_cast<uint8_t>(fetch()+x);
-            addr=static_cast<uint16_t>(rd(ptr)|(uint16_t(rd(static_cast<uint8_t>(ptr+1)))<<8));
+            const auto base=fetch(); (void)rd(base);
+            const uint8_t ptr=static_cast<uint8_t>(base+x);
+            const auto lo=rd(ptr); const auto hi=rd(static_cast<uint8_t>(ptr+1));
+            addr=static_cast<uint16_t>(lo|(uint16_t(hi)<<8));
             break;
         }
         case Mode::Izy: {
             const uint8_t ptr=fetch();
-            const uint16_t base=static_cast<uint16_t>(rd(ptr)|(uint16_t(rd(static_cast<uint8_t>(ptr+1)))<<8));
+            const auto lo=rd(ptr); const auto hi=rd(static_cast<uint8_t>(ptr+1));
+            const uint16_t base=static_cast<uint16_t>(lo|(uint16_t(hi)<<8));
             addr=indexed(base,y);
             break;
         }
@@ -288,8 +320,8 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
     auto branch = [&](bool condition) {
         if (!condition) return;
         const uint16_t dest=static_cast<uint16_t>(pc+static_cast<int8_t>(value));
-        ++used;
-        if ((dest&0xff00)!=(pc&0xff00)) ++used;
+        (void)rd(pc); ++used;
+        if ((dest&0xff00)!=(pc&0xff00)) { (void)rd(static_cast<uint16_t>((pc&0xff00)|(dest&0xff))); ++used; }
         pc=dest;
     };
     auto compare = [&](uint8_t lhs) { const uint8_t rhs=rd(addr); const uint16_t r=uint16_t(lhs)-rhs;
@@ -300,14 +332,16 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
         const uint16_t r=uint16_t(a)+operand+(flag(C)?1:0);
         const uint8_t binary=static_cast<uint8_t>(r);
         setFlag(V,((~(a^operand))&(a^binary)&0x80)!=0);
-        // 6502 NMOS decimal mode: N/Z/V are derived from binary result (SBC), with
-        // model-dependent ADC N/V quirks not yet cycle-conformance-certified.
+        // NMOS SBC uses binary flags; ADC N/V use the intermediate high digit.
         nz(binary);
         if (!flag(D)) { setFlag(C,r>0xff); a=binary; return; }
         if (!subtract) {
             uint16_t lo=(a&15)+(original&15)+(flag(C)?1:0);
             uint16_t hi=(a>>4)+(original>>4);
             if (lo>9) { lo+=6; ++hi; }
+            const uint8_t intermediate=static_cast<uint8_t>((hi<<4)|(lo&15));
+            setFlag(N,(intermediate&0x80)!=0);
+            setFlag(V,((~(a^original))&(a^intermediate)&0x80)!=0);
             if (hi>9) hi+=6;
             setFlag(C,hi>15);
             a=static_cast<uint8_t>((hi<<4)|(lo&15));
@@ -317,7 +351,7 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
             if (lo<0) { lo-=6; --hi; }
             if (hi<0) hi-=6;
             setFlag(C,r>0xff);
-            a=static_cast<uint8_t>((hi<<4)|(lo&15));
+            a=static_cast<uint8_t>((hi*16)|(lo&15));
         }
     };
     const auto rmw = [&](Op op) -> uint8_t {
@@ -355,6 +389,19 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
         case Op::SAX: wr(addr,static_cast<uint8_t>(a&x)); break;
         case Op::ANC: { a=static_cast<uint8_t>(a&rd(addr)); nz(a); setFlag(C,(a&N)!=0); break; }
         case Op::ALR: { a=static_cast<uint8_t>(a&rd(addr)); setFlag(C,(a&1)!=0); a>>=1; nz(a); break; }
+        case Op::LAS: a=x=sp=static_cast<uint8_t>(rd(addr)&sp); nz(a); break;
+        case Op::ARR: {
+            const uint8_t masked=static_cast<uint8_t>(a&rd(addr));
+            a=static_cast<uint8_t>((masked>>1)|(flag(C)?0x80:0));
+            nz(a); setFlag(V,((a^(a<<1))&0x40)!=0);
+            if (flag(D)) {
+                if ((masked&15)+(masked&1)>5) a=static_cast<uint8_t>((a&0xf0)|((a+6)&15));
+                const bool carry=(masked&0xf0)+(masked&0x10)>0x50;
+                if (carry) a=static_cast<uint8_t>(a+0x60);
+                setFlag(C,carry);
+            } else setFlag(C,(a&0x40)!=0);
+            break;
+        }
         case Op::AXS: { const uint8_t rhs=rd(addr); const uint8_t source=static_cast<uint8_t>(a&x);
             setFlag(C,source>=rhs); x=static_cast<uint8_t>(source-rhs); nz(x); break; }
         case Op::BCC: branch(!flag(C)); break;
@@ -369,11 +416,11 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
         case Op::BRK: ++pc; interrupt(0xfffe,true); break;
         case Op::CLC: p &= ~C; break;
         case Op::CLD: p &= ~D; break;
-        case Op::CLI: p &= ~I; break;
+        case Op::CLI: irqMaskOverride=flag(I); p &= ~I; break;
         case Op::CLV: p &= ~V; break;
         case Op::SEC: p |= C; break;
         case Op::SED: p |= D; break;
-        case Op::SEI: p |= I; break;
+        case Op::SEI: irqMaskOverride=flag(I); p |= I; break;
         case Op::CMP: compare(a); break;
         case Op::CPX: compare(x); break;
         case Op::CPY: compare(y); break;
@@ -384,19 +431,26 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
         case Op::INX: ++x; nz(x); break;
         case Op::INY: ++y; nz(y); break;
         case Op::JMP: pc=addr; break;
-        case Op::JSR: { const uint16_t ret=static_cast<uint16_t>(pc-1); push(static_cast<uint8_t>(ret>>8)); push(static_cast<uint8_t>(ret)); pc=addr; break; }
+        case Op::JSR: { (void)rd(static_cast<uint16_t>(0x100|sp)); const uint16_t ret=pc; push(static_cast<uint8_t>(ret>>8)); push(static_cast<uint8_t>(ret)); const auto hi=fetch(); pc=static_cast<uint16_t>(addr|(uint16_t(hi)<<8)); break; }
         case Op::LDA: a=rd(addr); nz(a); break;
         case Op::LDX: x=rd(addr); nz(x); break;
         case Op::LDY: y=rd(addr); nz(y); break;
         case Op::NOP: // NMOS multi-byte NOPs still perform their operand read.
-            if (spec.mode!=Mode::Imp && spec.mode!=Mode::Imm) (void)rd(addr);
+            if (spec.mode!=Mode::Imp) (void)rd(addr);
             break;
         case Op::PHA: push(a); break;
         case Op::PHP: push(p|B|U); break;
-        case Op::PLA: a=pop(); nz(a); break;
-        case Op::PLP: p=static_cast<uint8_t>((pop()|U)&~B); break;
-        case Op::RTI: { p=static_cast<uint8_t>((pop()|U)&~B); const uint8_t lo=pop(); pc=static_cast<uint16_t>(lo|(uint16_t(pop())<<8)); break; }
-        case Op::RTS: { const uint8_t lo=pop(); pc=static_cast<uint16_t>((lo|(uint16_t(pop())<<8))+1); break; }
+        case Op::PLA: (void)rd(static_cast<uint16_t>(0x100|sp)); a=pop(); nz(a); break;
+        case Op::PLP: irqMaskOverride=flag(I); (void)rd(static_cast<uint16_t>(0x100|sp)); p=static_cast<uint8_t>((pop()|U)&~B); break;
+        case Op::RTI: { (void)rd(static_cast<uint16_t>(0x100|sp)); p=static_cast<uint8_t>((pop()|U)&~B); const uint8_t lo=pop(); pc=static_cast<uint16_t>(lo|(uint16_t(pop())<<8)); break; }
+        case Op::RTS: { (void)rd(static_cast<uint16_t>(0x100|sp)); const uint8_t lo=pop(); pc=static_cast<uint16_t>(lo|(uint16_t(pop())<<8)); (void)rd(pc); ++pc; break; }
+        case Op::AHX: case Op::TAS: case Op::SHX: case Op::SHY: {
+            if (spec.op==Op::TAS) sp=static_cast<uint8_t>(a&x);
+            const uint8_t source=spec.op==Op::SHX?x:spec.op==Op::SHY?y:static_cast<uint8_t>(a&x);
+            const uint8_t stored=static_cast<uint8_t>(source & ((indexedBase>>8)+1u));
+            const uint16_t target=crossed?static_cast<uint16_t>((uint16_t(stored)<<8)|(addr&0xff)):addr;
+            wr(target,stored); break;
+        }
         case Op::STA: wr(addr,a); break;
         case Op::STX: wr(addr,x); break;
         case Op::STY: wr(addr,y); break;
@@ -407,6 +461,10 @@ uint32_t Cpu6502C::step(Bus& bus) noexcept {
         case Op::TXS: sp=x; break;
         case Op::TYA: a=y; nz(a); break;
         default: halted=true; return 0;
+    }
+    if (!afterInterrupt) {
+        const auto sampled=(spec.mode==Mode::Rel && used==3)?first:previous;
+        pollIRQ=sampled.irq;pollNMI=sampled.nmi;pollValid=true;
     }
     p=static_cast<uint8_t>((p|U)&~B);
     cycles+=used;

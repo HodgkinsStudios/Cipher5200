@@ -21,6 +21,8 @@ static std::vector<uint8_t> car(uint32_t id,const std::vector<uint8_t>& data) {
     hdr[0]='C';hdr[1]='A';hdr[2]='R';hdr[3]='T';
     hdr[4]=static_cast<uint8_t>(id>>24);hdr[5]=static_cast<uint8_t>(id>>16);
     hdr[6]=static_cast<uint8_t>(id>>8);hdr[7]=static_cast<uint8_t>(id);
+    uint32_t sum=0; for (auto byte:data) sum+=byte;
+    hdr[8]=sum>>24; hdr[9]=sum>>16; hdr[10]=sum>>8; hdr[11]=sum;
     hdr.insert(hdr.end(),data.begin(),data.end());return hdr;
 }
 int main() {
@@ -46,7 +48,8 @@ int main() {
         (void)b.read(0x5ff8); assert(b.read(0x5000)==0x16);
         assert(b.read(0x8000)==0xa5 && b.read(0xa000)==0xa5 && b.read(0xbfff)==0xa5);
         b.reset();assert(b.read(0x4000)==0x10 && b.read(0x5000)==0x14);
-        b.installCartridge(std::vector<uint8_t>(65536,0x33));assert(!b.cartridgeExecutable());
+        b.installCartridge(std::vector<uint8_t>(65536,0x33));assert(b.cartridgeExecutable());
+        b.installCartridge(std::vector<uint8_t>(12345,0x33));assert(!b.cartridgeExecutable());
     }
     {
         const fs::path tmp=fs::temp_directory_path()/"cipher5200_cp04_car_test";

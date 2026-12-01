@@ -1,4 +1,5 @@
 #include "Cipher5200/Core.hpp"
+#include <cassert>
 #include "ZipRom.hpp"
 #include <algorithm>
 #include <cctype>
@@ -58,7 +59,10 @@ void Bus::installCartridge(const std::vector<uint8_t>& bytes, CartridgeType type
                     const uint8_t two=bytes[0x2000+(entry&0x1fff)];
                     const bool oneValid=Cpu6502C::isOfficialOpcode(one) && one!=0x00;
                     const bool twoValid=Cpu6502C::isOfficialOpcode(two) && two!=0x00;
-                    if (!oneValid && twoValid) twoChip=true;
+                    // Raw format lacks a mapper tag. When both candidates decode,
+                    // prefer an interrupt-masked startup sequence (SEI) over
+                    // an unrelated entry opcode; explicit CART IDs override.
+                    if (twoValid && (!oneValid || (two==0x78 && one!=0x78))) twoChip=true;
                 }
                 type=twoChip ? CartridgeType::TwoChip16K : CartridgeType::OneChip16K;
                 break;
@@ -66,23 +70,97 @@ void Bus::installCartridge(const std::vector<uint8_t>& bytes, CartridgeType type
             case 32768: type=CartridgeType::Standard32K; break;
             // Without a CART header, 40K is distinguishable from standard cartridges.
             case 40960: type=CartridgeType::BountyBob40K; break;
+            case 65536: case 131072: case 262144: case 524288: type=CartridgeType::SuperCart; break;
             default: type=CartridgeType::Unsupported; break;
         }
     }
-    cartType_ = type;
+    const size_t size=bytes.size();
+    const bool valid = (type==CartridgeType::Raw4K && size==4096) ||
+        (type==CartridgeType::Raw8K && size==8192) ||
+        ((type==CartridgeType::OneChip16K || type==CartridgeType::TwoChip16K) && size==16384) ||
+        (type==CartridgeType::Standard32K && size==32768) ||
+        (type==CartridgeType::BountyBob40K && size==40960) ||
+        (type==CartridgeType::SuperCart && (size==65536 || size==131072 || size==262144 || size==524288));
+    cartType_ = valid ? type : CartridgeType::Unsupported;
     bobLowBank_=0; bobHighBank_=4;
+    superBank_=cartType_==CartridgeType::SuperCart ? static_cast<uint8_t>(cartridge_.size()/32768-1) : 0;
 }
-void Bus::setButton(size_t index, bool pressed) noexcept {
-    if (index < buttons.size()) { buttons[index] = pressed; gtia.observeTriggers(buttons);
-        pokey.observeKeypad(buttons); cpu.setIrq(pokey.irqActive()); }
+const std::array<bool,21>& Bus::portButtons(unsigned port) const noexcept {
+    static const std::array<bool,21> disconnected{};
+    if (port>=4 || !connected_[port]) return disconnected;
+    return port==0 ? buttons : extraButtons_[port-1];
+}
+void Bus::setButton(size_t index, bool pressed) noexcept { setPortButton(0,index,pressed); }
+void Bus::setPortButton(unsigned port, size_t index, bool pressed) noexcept {
+    if (port>=4 || index>=buttons.size()) return;
+    auto& key=(port==0 ? buttons : extraButtons_[port-1])[index];
+    if (key==pressed) return;
+    key=pressed;
+    refreshTriggers(); refreshKeypad();
+}
+void Bus::setPortConnected(unsigned port, bool connected) noexcept {
+    if (port>=4) return;
+    connected_[port]=connected;
+    if (!connected) {
+        (port==0 ? buttons : extraButtons_[port-1]).fill(false);
+        analog_[port].fill(0);
+    }
+    refreshTriggers(); refreshKeypad();
+}
+void Bus::setAnalog(unsigned port, unsigned axis, int16_t value) noexcept {
+    if (port<4 && axis<2 && connected_[port]) analog_[port][axis]=value;
+}
+void Bus::refreshTriggers() noexcept {
+    std::array<bool,4> triggers{};
+    for (unsigned i=0;i<4;++i) triggers[i]=portButtons(i)[4];
+    gtia.observeTriggers(triggers);
+}
+void Bus::refreshKeypad() noexcept {
+    pokey.observeKeypad(portButtons(gtia.registers[0x1f]&3));
+    cpu.setIrq(pokey.irqActive());
+}
+void Bus::startPotScan() noexcept {
+    std::array<uint8_t,8> targets{}; targets.fill(228);
+    if (gtia.registers[0x1f]&4) for (unsigned port=0;port<4;++port) {
+        if (!connected_[port]) continue;
+        const auto& keys=portButtons(port);
+        for (unsigned axis=0;axis<2;++axis) {
+            const unsigned negative=axis==0?2:0, positive=negative+1;
+            int value=analog_[port][axis];
+            if (keys[negative] != keys[positive]) value=keys[negative]?-32768:32767;
+            // Center at 112, with full documented 5200 POT range 1..228.
+            // Asymmetric spans preserve neutral and both endpoint readings.
+            targets[port*2+axis]=static_cast<uint8_t>(112 + (value*(value<0?111:116))/(value<0?32768:32767));
+        }
+    }
+    pokey.startPotScanTargets(targets);
 }
 void Bus::reset() {
     ram_.fill(0);
     buttons.fill(false);
+    for (auto& state:extraButtons_) state.fill(false);
+    for (auto& state:analog_) state.fill(0);
     bobLowBank_=0; bobHighBank_=4;
+    superBank_=cartType_==CartridgeType::SuperCart ? static_cast<uint8_t>(cartridge_.size()/32768-1) : 0;
     cpu.resetState();
+    cpuTimingActive_=false;cpuElapsed_=0;cpuAccessCount_=0;
     antic.reset(); gtia.reset(); pokey.reset(); video.clear();
     if (biosLoaded_) cpu.pc = static_cast<uint16_t>(read(0xFFFC) | (uint16_t(read(0xFFFD)) << 8));
+}
+uint8_t Bus::peek(uint16_t address) const noexcept {
+    if (cartType_==CartridgeType::BountyBob40K && address>=0x4000 && address<0x6000)
+        return cartridge_[size_t(address<0x5000?bobLowBank_:bobHighBank_)*4096+(address&0xfff)];
+    if (cartType_==CartridgeType::SuperCart && address>=0x4000 && address<=0xbfff)
+        return cartridge_[size_t(superBank_)*32768+(address-0x4000)];
+    return read(address);
+}
+void Bus::selectSuperBank(uint16_t address) const noexcept {
+    if (address<0xbfc0 || address>0xbfff) return;
+    const auto mask=static_cast<uint8_t>(cartridge_.size()/32768-1);
+    if (address>=0xbfe0) superBank_=mask;
+    else if (address>=0xbfd0) superBank_=static_cast<uint8_t>((superBank_&12)|((address>>2)&3));
+    else superBank_=static_cast<uint8_t>((superBank_&3)|(((address>>2)&3)<<2));
+    superBank_ &= mask;
 }
 uint8_t Bus::read(uint16_t address) const noexcept {
     if (address < 0x4000) return ram_[address];
@@ -99,6 +177,9 @@ uint8_t Bus::read(uint16_t address) const noexcept {
                 return cartridge_[(index < 16384 ? 0 : 8192)+(index&8191)];
             case CartridgeType::Standard32K:
                 return cartridge_[index];
+            case CartridgeType::SuperCart:
+                selectSuperBank(address);
+                return cartridge_[size_t(superBank_)*32768+index];
             case CartridgeType::BountyBob40K:
                 // Bounty Bob switches on *reads* of these hardware hotspots.
                 if (address>=0x4ff6 && address<=0x4ff9) bobLowBank_=static_cast<uint8_t>(address-0x4ff6);
@@ -114,17 +195,17 @@ uint8_t Bus::read(uint16_t address) const noexcept {
         const uint8_t r=static_cast<uint8_t>(address & 0x1F);
         if (r <= 0x0F) return gtia.collisions[r];
         if (r >= 0x10 && r <= 0x13) {
-            const uint8_t trigger = r == 0x10 && buttons[4] ? 0 : 1;
+            const uint8_t trigger = portButtons(r-0x10)[4] ? 0 : 1;
             return (gtia.registers[0x1D] & 4) ? static_cast<uint8_t>(trigger & gtia.triggerLatch[r-0x10]) : trigger;
         }
         if (r == 0x14) return 0x0f; // NTSC GTIA PAL register (PAL would return 0x01)
         if (r == 0x1F) return 0xFF; // No Atari keyboard/console switches on 5200
         return 0x0F; // write-only GTIA address readback approximation
     }
-    if (address >= 0xD400 && address <= 0xD5FF) {
+    if (address >= 0xD400 && address <= 0xD4FF) {
         const uint8_t r=static_cast<uint8_t>(address & 0x0F);
-        if (r==0x0B) return static_cast<uint8_t>(antic.scanline>>1); // VCOUNT
-        if (r==0x0F) return antic.nmiStatus; // NMIST
+        if (r==0x0B) return static_cast<uint8_t>(((antic.scanline+(antic.remainder>=100?1:0))%262)>>1); // VCOUNT
+        if (r==0x0F) return static_cast<uint8_t>(antic.nmiStatus | 0x1f); // NMIST: low five bits read high
         return 0xFF;
     }
     if (address >= 0xE800 && address <= 0xEFFF) {
@@ -151,22 +232,34 @@ void Bus::write(uint16_t address, uint8_t value) noexcept {
     if (address < 0x4000) ram_[address] = value;
     else if (address >= 0xC000 && address <= 0xCFFF) {
         const auto reg=static_cast<uint8_t>(address&0x1F);
-        if (reg==0x1E) gtia.collisions.fill(0); // HITCLR (write-only)
+        if (reg==0x1E) {antic.syncRaster(*this);gtia.collisions.fill(0);} // HITCLR (write-only)
         else {
-            gtia.registers[reg]=value;
-            if (reg==0x1D) gtia.observeTriggers(buttons);
+            // Ordinary GTIA color registers physically omit luminance bit zero.
+            // GTIA 9 still produces 16 luminances directly from pixel data.
+            const auto stored=static_cast<uint8_t>(reg>=0x12 && reg<=0x1a?value&0xfe:value);
+            antic.rasterWrite(*this,reg,stored);
+            gtia.registers[reg]=stored;
+            if (reg==0x1D) refreshTriggers();
+            if (reg==0x1F) refreshKeypad();
         }
     }
-    else if (address >= 0xD400 && address <= 0xD5FF) {
+    else if (address >= 0xD400 && address <= 0xD4FF) {
         const uint8_t r=static_cast<uint8_t>(address&0x0F);
+        if (r==0 || r==1 || r==4) antic.syncRaster(*this);
         if (r==0x0F) antic.nmiStatus=0; // NMIRES
         else if (r==0x0A) antic.wsyncRequested=true; // WSYNC (CPU wait until scanline boundary)
-        else antic.registers[r] = value;
+        else {
+            antic.registers[r] = value;
+            // DLIST writes update the live pointer; JVB already loads its
+            // own destination and the next frame must not overwrite it.
+            if (r==2) antic.listPC=static_cast<uint16_t>((antic.listPC&0xff00)|value);
+            if (r==3) antic.listPC=static_cast<uint16_t>((antic.listPC&0x00ff)|(uint16_t(value)<<8));
+        }
     }
     else if (address >= 0xE800 && address <= 0xEFFF) {
         const auto reg=static_cast<uint8_t>(address&0x0f);
         pokey.write(reg,value);
-        if (reg==0x0b) pokey.startPotScan(buttons,(gtia.registers[0x1f]&4)!=0);
+        if (reg==0x0b) startPotScan();
         cpu.setIrq(pokey.irqActive());
     }
 }
@@ -240,6 +333,7 @@ Result System::loadCartridge(const fs::path& selectedFile) {
                       : readBinary(selectedFile,bytes);
     if (!result) return result;
     Bus::CartridgeType type=Bus::CartridgeType::Unsupported;
+    size_t superExpected=0;
     if (bytes.size()>=16 && std::memcmp(bytes.data(),"CART",4)==0) {
         const uint32_t id=(uint32_t(bytes[4])<<24)|(uint32_t(bytes[5])<<16)|
             (uint32_t(bytes[6])<<8)|bytes[7];
@@ -249,18 +343,28 @@ Result System::loadCartridge(const fs::path& selectedFile) {
             case 7: type=Bus::CartridgeType::BountyBob40K; break;
             case 16: type=Bus::CartridgeType::OneChip16K; break;
             case 19: type=Bus::CartridgeType::Raw8K; break;
+            case 20: type=Bus::CartridgeType::Raw4K; break;
+            case 71: case 72: case 73: case 74:
+                type=Bus::CartridgeType::SuperCart; superExpected=size_t(65536)<<(id-71); break;
             default: return Result::failure("Unsupported Atari CART cartridge type " + std::to_string(id) + ".");
         }
+        const uint32_t checksum=(uint32_t(bytes[8])<<24)|(uint32_t(bytes[9])<<16)|
+            (uint32_t(bytes[10])<<8)|bytes[11];
+        uint32_t actual=0;
+        for (size_t i=16;i<bytes.size();++i) actual+=bytes[i];
+        if (checksum!=actual) return Result::failure("Atari CART checksum mismatch.");
         bytes.erase(bytes.begin(),bytes.begin()+16);
     } else if (bytes.size()>=4 && std::memcmp(bytes.data(),"CART",4)==0)
         return Result::failure("Truncated Atari CART cartridge header.");
-    constexpr std::array<size_t, 6> supportedSizes={4096,8192,16384,32768,40960,65536};
+    constexpr std::array<size_t, 9> supportedSizes={4096,8192,16384,32768,40960,65536,131072,262144,524288};
     if (std::find(supportedSizes.begin(), supportedSizes.end(), bytes.size())==supportedSizes.end())
-        return Result::failure("Unsupported cartridge size: expected a 4/8/16/32/40/64 KiB ROM.");
+        return Result::failure("Unsupported cartridge size: expected a 4/8/16/32/40/64/128/256/512 KiB ROM.");
     if (type!=Bus::CartridgeType::Unsupported) {
-        const size_t expected=type==Bus::CartridgeType::Standard32K?32768:
+        const size_t expected=type==Bus::CartridgeType::SuperCart?superExpected:
+            type==Bus::CartridgeType::Standard32K?32768:
             type==Bus::CartridgeType::BountyBob40K?40960:
-            type==Bus::CartridgeType::Raw8K?8192:16384;
+            type==Bus::CartridgeType::Raw8K?8192:
+            type==Bus::CartridgeType::Raw4K?4096:16384;
         if (bytes.size()!=expected) return Result::failure("CART header type does not match ROM data length.");
     }
     bus_.installCartridge(bytes,type);
@@ -277,35 +381,52 @@ Result System::reset() {
     bus_.reset(); frames_ = 0; frameOverrun_ = 0;
     return Result::success("Hardware reset; pre-alpha video/audio enabled, hardware accuracy incomplete.");
 }
+void Bus::advancePeripherals(uint32_t wall) noexcept {
+    pokey.advance(wall);
+    cpu.setIrq(pokey.irqActive());
+    cpuElapsed_+=wall;
+}
+void Bus::drainWsync() noexcept {
+    if (!antic.wsyncRequested) return;
+    antic.wsyncRequested=false;
+    const uint32_t phase=antic.remainder;
+    const uint32_t stall=phase<105u?105u-phase:219u-phase;
+    antic.advance(stall,*this);
+    advancePeripherals(stall);
+}
+void Bus::clockCpuAccess(bool writeCycle,uint16_t address) noexcept {
+    // RDY delays read cycles, not writes. Normal DMA slots are scheduled;
+    // overlapping CPU-write/DMA data bus contention is still approximate.
+    if (!writeCycle) drainWsync();
+    uint32_t wall=1;
+    if (writeCycle) antic.advance(1,*this);
+    else wall=antic.advanceCpu(1,*this);
+    advancePeripherals(wall);
+    if (!writeCycle && address>=0xc000 && address<=0xcfff && (address&31)<16) antic.syncRaster(*this);
+    ++cpuAccessCount_;
+}
+uint32_t Bus::finishCpuTiming(uint32_t executed) noexcept {
+    // All supported instructions perform one bus transaction per CPU clock.
+    // An invalid/JAM opcode fetch is counted as elapsed time, but the public
+    // step result still reports a halt (0) to preserve diagnostic semantics.
+    assert(!executed || cpuAccessCount_==executed);
+    while (cpuAccessCount_<executed) clockCpuAccess(false);
+    if (executed) drainWsync();
+    cpuTimingActive_=false;
+    cpu.cycles+=cpuElapsed_-executed;
+    return executed?cpuElapsed_:0;
+}
 uint32_t System::stepInstruction() noexcept {
     if (!hasBios() || !hasCartridge() || paused_) return 0;
-    if (!bus_.cartridgeExecutable()) return 0;
+    if (!bus_.cartridgeExecutable() || bus_.cpu.halted) return 0;
+    bus_.beginCpuTiming();
     const uint32_t executed=bus_.cpu.step(bus_);
-    if (!executed) return 0;
-    // CPU executes instruction-granular opcodes, then ANTIC DMA arbitration
-    // consumes additional bus slots. This is an approximate timing model;
-    // exact per-memory-access interleaving remains future work.
-    uint32_t elapsed=bus_.antic.advanceCpu(executed,bus_);
-    bus_.cpu.cycles+=elapsed-executed;
-    bus_.pokey.advance(elapsed);
-    bus_.cpu.setIrq(bus_.pokey.irqActive());
-    if (bus_.antic.wsyncRequested) {
-        bus_.antic.wsyncRequested=false;
-        // Approximate WSYNC: the write completes at the end of the instruction;
-        // remaining scanline CPU slots are stalled. Exact bus-phase timing pending.
-        const uint32_t stall=114u-bus_.antic.remainder;
-        bus_.cpu.cycles+=stall;
-        bus_.antic.advance(stall,bus_);
-        bus_.pokey.advance(stall);
-        bus_.cpu.setIrq(bus_.pokey.irqActive());
-        elapsed+=stall;
-    }
-    return elapsed;
+    return bus_.finishCpuTiming(executed);
 }
 bool System::runFrame() noexcept {
     if (!hasBios() || !hasCartridge() || paused_ || bus_.cpu.halted) return false;
     if (!bus_.cartridgeExecutable()) return false;
-    // Scheduler: NTSC 262 x 114 wall-clock slots with estimated DMA stealing.
+    // Scheduler: NTSC 262 x 114 wall-clock slots with scheduled normal DMA.
     // Always return false when a bad/unsupported instruction halts the CPU.
     uint32_t consumed=0;
     constexpr uint32_t frameSlots=262u*114u;

@@ -35,6 +35,7 @@ public:
         return cipher5200_copy_video(handle_,pixels.data(),pixels.size())==pixels.size();
     }
     size_t drainAudio(int16_t* out,size_t capacity) { return cipher5200_drain_audio(handle_,out,capacity); }
+    void setAnalog(unsigned axis,int16_t value) { cipher5200_set_analog(handle_,0,axis,value); }
     void setButton(size_t action, bool pressed) { cipher5200_set_button(handle_,static_cast<uint32_t>(action),pressed); }
 private:
     Cipher5200Handle* handle_{};

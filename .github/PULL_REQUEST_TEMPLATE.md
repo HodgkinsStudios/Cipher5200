@@ -8,7 +8,7 @@ What real hardware documentation, trace or deterministic regression demonstrates
 
 ## Verification
 
-- [ ] `./scripts/build.sh --test` (21 tests)
+- [ ] `./scripts/build.sh --test` (36 tests)
 - [ ] `./scripts/build_emulator_only.sh`
 - [ ] Relevant new or updated tests
 - [ ] Documentation updated where functionality/limits changed

@@ -56,8 +56,8 @@ int main() {
         b.write(0x0400,0x01);
         b.write(0xc01b,0x80); // GTIA 10: bit 7=1, bit 6=0
         b.video.drawScanline(8,15,0x0400,0,b);
-        assert(b.video.pixels[0]!=b.video.pixels[4]);
-        assert(b.video.playfieldMask[0]==0); // PM colors are not PF
+        assert(b.video.pixels[2]!=b.video.pixels[6]);
+        assert(b.video.playfieldMask[2]==0); // PM colors are not PF
         b.write(0xc01b,0x00);
         b.video.drawScanline(8,15,0x0400,0,b);
         assert(b.video.playfieldMask[4]==0);

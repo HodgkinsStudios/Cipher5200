@@ -76,9 +76,9 @@ int main(){
     // HSCROL = extra byte fetches, not merely an output pixel shift.
     {Bus b;b.reset();b.write(0xd400,0x22);b.write(0x200,0x52); // LMS, HSCROL, mode 2
      b.write(0x201,0x00);b.write(0x202,0x04);
-     b.antic.listPC=0x200;b.antic.fetchDisplayList(b);
+     b.antic.listPC=0x200;b.antic.fetchDisplayList(b,1);b.antic.fetchDisplayList(b,6);b.antic.fetchDisplayList(b,7);
      assert(b.antic.activeHScroll && b.antic.lineBytes==48);
-     b.write(0xd400,0x21);b.antic.listPC=0x200;b.antic.fetchDisplayList(b);
+     b.write(0xd400,0x21);b.antic.listPC=0x200;b.antic.fetchDisplayList(b,1);b.antic.fetchDisplayList(b,6);b.antic.fetchDisplayList(b,7);
      assert(b.antic.lineBytes==40);
     }
     // GTIA player DMA requires an additional missile DMA bus slot even

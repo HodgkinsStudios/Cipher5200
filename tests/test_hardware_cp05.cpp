@@ -91,16 +91,16 @@ int main() {
         display(b,15);
         b.write(0x1000,0x1f);
         b.write(0xc01a,0x20);
-        b.write(0xc01b,0x80); // GTIA 9: two nibbles luminance 1 vs 15
+        b.write(0xc01b,0x40); // GTIA 9: two nibbles luminance 1 vs 15
         b.antic.advance(9*114,b);
         assert(b.video.pixels[0]==b.video.pixels[3]);
         assert(b.video.pixels[0]!=b.video.pixels[4]);
         b.reset();display(b,15);
         b.write(0x1000,0x01);
         b.write(0xc012,0x0e);b.write(0xc013,0x4e);
-        b.write(0xc01b,0x40); // GTIA 10: PM0, PM1 source slots
+        b.write(0xc01b,0x80); // GTIA 10: PM0, PM1 source slots
         b.antic.advance(9*114,b);
-        assert(b.video.pixels[0]!=b.video.pixels[4]);
+        assert(b.video.pixels[2]!=b.video.pixels[6]);
         b.reset();display(b,15);
         b.write(0x1000,0x1f);b.write(0xc01a,0x06);
         b.write(0xc01b,0xc0); // GTIA 11: two hues, fixed luminance
