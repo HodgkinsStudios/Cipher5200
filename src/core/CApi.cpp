@@ -23,6 +23,9 @@ int cipher5200_abi_version(void) { return CIPHER5200_ABI_VERSION; }
 Cipher5200Handle* cipher5200_create(const char* dir) {
     try { return new Cipher5200Handle(dir); } catch (...) { return nullptr; }
 }
+Cipher5200Handle* cipher5200_clone(const Cipher5200Handle* h) {
+    try { return h ? new Cipher5200Handle(*h) : nullptr; } catch (...) { return nullptr; }
+}
 void cipher5200_destroy(Cipher5200Handle* h) { delete h; }
 int cipher5200_import_bios(Cipher5200Handle* h, const char* path) {
     if (!h || !path || !*path) return 0;
@@ -67,6 +70,8 @@ void cipher5200_set_port_button(Cipher5200Handle* h, uint32_t port, uint32_t ind
 void cipher5200_set_analog(Cipher5200Handle* h, uint32_t port, uint32_t axis, int16_t value) {
     if (h) h->system.setAnalog(port,axis,value);
 }
+void cipher5200_set_audio_mask(Cipher5200Handle* h,uint32_t mask) { if(h) h->system.setAudioMask(static_cast<uint8_t>(mask)); }
+int cipher5200_write_ram(Cipher5200Handle* h,uint16_t address,uint8_t value) { return h && h->system.writeRam(address,value); }
 uint32_t cipher5200_audio_sample_rate(void) { return cipher5200::Pokey::SampleRate; }
 size_t cipher5200_drain_audio(Cipher5200Handle* h, int16_t* output, size_t capacity) {
     return (h && output) ? h->system.drainAudio(output,capacity) : 0;

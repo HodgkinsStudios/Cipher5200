@@ -237,6 +237,7 @@ void Pokey::timerPulse(unsigned channel) noexcept {
 int16_t Pokey::instantaneousSample() const noexcept {
     int mix=0;
     for (unsigned ch=0;ch<4;++ch) {
+        if (!(outputMask & (1u<<ch))) continue;
         const uint8_t c=registers[1+2*ch];
         const int vol=c&15;
         if (!vol) continue;

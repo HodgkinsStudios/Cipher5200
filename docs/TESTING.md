@@ -1,4 +1,14 @@
-# Verification and reproduction — v0.2
+# Verification and reproduction — v0.3
+
+## Fresh v0.3 validation
+
+- Release CMake build: 37/37 CTest groups passed with assertions explicitly enabled for tests.
+- New deterministic clone/replay test compares CPU, RAM, frame count and video, checks replay CRC/media rejection, PCM equivalence and output mask, and validates the RAM-only cheat API.
+- Xvfb/SDL dummy audio: desktop startup, controller/About/hardware/cheats previews, Centipede 300-frame run, synthetic-media hotkeys (save/load across restart, PNG, AVI, fullscreen, rewind key exercise).
+- Fresh v0.2 versus v0.3 comparison: 600 frames each of Ballblazer, Bounty Bob Strikes Back and Centipede, matching rolling CRCs of every framebuffer and generated PCM stream (all POKEY channels enabled, identical input). 1,800 matched frames total.
+- Physical controllers, speaker output, native dialog interactions, complete TAS UI lifecycle and full ROM startup sweep were not certified in this pass.
+
+## Historical v0.2 validation
 
 The release candidate is prepared from CP40, with hardware sources unchanged. Fresh Release build and 36/36 CTest groups passed with assertions enabled in the tests. The BIOS-backed startup sweep completed 215/215; 1,075 screenshots match the prior reviewed CP40 captures exactly. Seven targeted 3,600-frame runs completed with all 189 captures matching CP40. Two slow-start titles were additionally tested to 1,800 frames and later captures reviewed. Virtual X11 startup with a real cartridge passed.
 

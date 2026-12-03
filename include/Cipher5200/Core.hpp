@@ -130,6 +130,9 @@ struct Pokey {
     uint8_t readPot(unsigned index) const noexcept { return index<8 ? potValues[index] : 0xff; }
     static constexpr uint32_t SampleRate = 44100;
     size_t drainAudio(int16_t* out, size_t capacity) noexcept;
+    // Host-only output channel selection; never changes clocks or registers.
+    uint8_t outputMask=15;
+    void setOutputMask(uint8_t mask) noexcept { outputMask=mask&15; currentMix=instantaneousSample(); }
     // CP10: a single clock domain drives IRQ, waveform edges and PCM sampling.
     // Channel output is latched on divider underflow; filters sample on 3/4.
     std::array<uint8_t,4> soundOutput{};
@@ -271,6 +274,8 @@ public:
     uint8_t peek(uint16_t address) const noexcept { return bus_.peek(address); }
     const Video& video() const noexcept { return bus_.video; }
     size_t drainAudio(int16_t* output,size_t samples) noexcept { return bus_.pokey.drainAudio(output,samples); }
+    void setAudioMask(uint8_t mask) noexcept { bus_.pokey.setOutputMask(mask); }
+    bool writeRam(uint16_t address,uint8_t value) noexcept { if(address>=Bus::RamSize)return false; bus_.write(address,value); return true; }
 private:
     std::filesystem::path dataDirectory_;
     std::filesystem::path cartridgePath_;

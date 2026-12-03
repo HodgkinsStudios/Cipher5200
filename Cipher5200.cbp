@@ -32,7 +32,12 @@
 <Unit filename="src/core/ZipRom.cpp" />
 <Unit filename="src/core/ZipRom.hpp" />
         <Unit filename="src/core/Input.cpp" />
-        <Unit filename="src/frontend/X11Main.cpp" />
+        <Unit filename="src/frontend/DesktopMain.cpp" />
+<Unit filename="src/frontend/DesktopUi.hpp" />
+<Unit filename="src/frontend/NativeChooser.hpp" />
+<Unit filename="src/frontend/HostFeatures.hpp" />
+<Unit filename="src/frontend/LogoData.hpp" />
+<Unit filename="src/frontend/sdl2_minimal.h" />
         <Unit filename="tests/test_core.cpp" />
 <Unit filename="tests/test_zip_loader_cp20.py" />
         <Unit filename="include/Cipher5200/Cpu.hpp" />

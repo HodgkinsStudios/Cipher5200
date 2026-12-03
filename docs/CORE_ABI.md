@@ -1,6 +1,6 @@
 # Cipher5200 — Shared Core and Portable C ABI
 
-**ABI version:** `1` (`CIPHER5200_ABI_VERSION`). The standalone emulator core is compiled to **`libCipher5200.so`**, independently of the native X11 frontend. The C++ implementation is internal and ABI-unstable; only the declarations in `include/Cipher5200/cipher5200.h` are the public C interface.
+**ABI version:** `1` (`CIPHER5200_ABI_VERSION`). The standalone emulator core is compiled to **`libCipher5200.so`**, independently of the SDL2 desktop frontend. The C++ implementation is internal and ABI-unstable; only the declarations in `include/Cipher5200/cipher5200.h` are the public C interface.
 
 ## Ownership and lifetime
 
@@ -28,7 +28,7 @@
 - `9..18`: Keypad `0..9`
 - `19..20`: Keypad `*`, `#`
 
-Input mappings, gamepad detection and keyboard assignment belong to the X11 frontend; core receives abstract actions. The `.zip` loader is in the shared core and requires `zlib` at runtime. The original C ABI v1 signatures and version are retained. The v1 API also provides three additive functions: `set_port_connected(handle, port, connected)` for ports 0–3 (only port 0 connected by default), `set_port_button(handle, port, action, pressed)` for the same action indices, and `set_analog(handle, port, axis, value)` for axes 0=horizontal, 1=vertical, signed 16-bit values −32768..32767. A digital direction overrides the corresponding analog axis while held. Current X11 frontend handles one active gamepad; four-port support is in the core. `peek` reads cartridge mapping without switching banks. `step` returns elapsed wall-clock slots including DMA stalls.
+Input mappings, gamepad detection and keyboard assignment belong to the frontend; core receives abstract actions. The `.zip` loader is in the shared core and requires `zlib` at runtime. The original C ABI v1 signatures and version are retained. The v1 API also provides three additive functions: `set_port_connected(handle, port, connected)` for ports 0–3 (only port 0 connected by default), `set_port_button(handle, port, action, pressed)` for the same action indices, and `set_analog(handle, port, axis, value)` for axes 0=horizontal, 1=vertical, signed 16-bit values −32768..32767. A digital direction overrides the corresponding analog axis while held. The SDL2 frontend configures all four ports; the optional legacy X11 frontend handles one active gamepad. `peek` reads cartridge mapping without switching banks. `step` returns elapsed wall-clock slots including DMA stalls.
 
 ## Example integration
 
@@ -37,4 +37,12 @@ cc -std=c11 -Iinclude my_client.c -Lbuild -lCipher5200 \
   -Wl,-rpath,'$ORIGIN' -o build/my_client
 ```
 
-Keep the client beside `libCipher5200.so`, or set a suitable runtime library search path. The existing C11 integration test is `tests/test_abi.c`. The X11 frontend uses the same shared library through `src/frontend/CoreClient.hpp`.
+Keep the client beside `libCipher5200.so`, or set a suitable runtime library search path. The existing C11 integration test is `tests/test_abi.c`. The SDL2 desktop calls the C ABI directly; the legacy X11 frontend uses `src/frontend/CoreClient.hpp`.
+
+## Additive v0.3 host hooks
+
+- `cipher5200_clone(handle)` returns an independent deep in-process copy of the opaque handle, including media, CPU, bus and peripheral state; destroy it using `cipher5200_destroy`. It may return null on failure. No pointer bytes are persisted.
+- `cipher5200_write_ram(handle,address,value)` writes only physical RAM `$0000–$3FFF`; returns 0 for out-of-range addresses or null handles. Intended for explicit user cheats/debugging, not hardware execution.
+- `cipher5200_set_audio_mask(handle,mask)` selects POKEY output channels in bits 0–3. Default 15 retains the original mix. It does not change timer, register, IRQ or waveform evolution.
+
+The ABI version remains 1; existing function signatures are unchanged. The desktop state/TAS file format is private to the frontend.

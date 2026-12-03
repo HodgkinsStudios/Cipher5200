@@ -30,6 +30,8 @@ typedef struct Cipher5200CPU {
 CIPHER5200_API int cipher5200_abi_version(void);
 /* null data_directory uses ~/.local/share/HodgkinsStudios/Cipher5200 */
 CIPHER5200_API Cipher5200Handle* cipher5200_create(const char* data_directory);
+/* Independent in-process snapshot; caller owns the returned handle. */
+CIPHER5200_API Cipher5200Handle* cipher5200_clone(const Cipher5200Handle* handle);
 CIPHER5200_API void cipher5200_destroy(Cipher5200Handle* handle);
 CIPHER5200_API int cipher5200_import_bios(Cipher5200Handle* handle, const char* path);
 CIPHER5200_API int cipher5200_load_installed_bios(Cipher5200Handle* handle);
@@ -65,6 +67,10 @@ CIPHER5200_API uint32_t cipher5200_video_height(void);
  * at 44,100 Hz. Samples are generated as the CPU advances. Writes up to
  * capacity_samples and returns count written. Audio is diagnostic, not accurate. */
 CIPHER5200_API uint32_t cipher5200_audio_sample_rate(void);
+/* Host-only channel mask (bits 0-3); no hardware timing effect. */
+CIPHER5200_API void cipher5200_set_audio_mask(Cipher5200Handle* handle,uint32_t mask);
+/* Debugger/cheat write restricted to physical RAM $0000-$3FFF. */
+CIPHER5200_API int cipher5200_write_ram(Cipher5200Handle* handle,uint16_t address,uint8_t value);
 CIPHER5200_API size_t cipher5200_drain_audio(Cipher5200Handle* handle, int16_t* out, size_t capacity_samples);
 CIPHER5200_API size_t cipher5200_copy_video(const Cipher5200Handle* handle, uint32_t* output, size_t capacity_pixels);
 #ifdef __cplusplus

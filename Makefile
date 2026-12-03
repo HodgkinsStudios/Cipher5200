@@ -5,8 +5,8 @@ CPPFLAGS += -Iinclude
 LDFLAGS += -Wl,-rpath,'$$ORIGIN'
 CORE_SOURCES = src/core/Core.cpp src/core/ZipRom.cpp src/core/Cpu6502C.cpp src/core/Video.cpp src/core/Gtia.cpp src/core/Pokey.cpp src/core/CApi.cpp
 CORE = build/libCipher5200.so
-UIFLAGS = $(shell pkg-config --cflags x11)
-UILIBS = $(shell pkg-config --libs x11) -ldl -pthread
+UIFLAGS =
+UILIBS = -ldl -pthread -lz
 .PHONY: all core frontend test clean
 all: frontend
 core: $(CORE)
@@ -14,9 +14,8 @@ $(CORE): $(CORE_SOURCES) include/Cipher5200/Core.hpp include/Cipher5200/Cpu.hpp 
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -DCIPHER5200_BUILDING_CORE -shared -Wl,-soname,libCipher5200.so $(CORE_SOURCES) -lz -o $@
 frontend: build/Cipher5200
-build/Cipher5200: $(CORE) src/frontend/X11Main.cpp src/frontend/CoreClient.hpp src/core/Input.cpp
-	@pkg-config --exists x11 || (echo 'Install libx11-dev for frontend' && exit 1)
-	$(CXX) $(CXXFLAGS) $(UIFLAGS) src/frontend/X11Main.cpp src/core/Input.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o $@ $(UILIBS)
+build/Cipher5200: $(CORE) src/frontend/DesktopMain.cpp $(wildcard src/frontend/*.hpp) src/frontend/sdl2_minimal.h
+	$(CXX) $(CXXFLAGS) $(UIFLAGS) src/frontend/DesktopMain.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o $@ $(UILIBS)
 test: $(CORE)
 	$(CXX) $(CXXFLAGS) tests/test_core.cpp src/core/Input.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_core_tests
 	$(CXX) $(CXXFLAGS) tests/test_cpu.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cpu_tests
@@ -88,6 +87,8 @@ test: $(CORE)
 	./build/cipher5200_cp36_tests
 	./build/cipher5200_cp37_tests
 	./build/cipher5200_cp40_tests
+	$(CXX) $(CXXFLAGS) -Isrc/frontend tests/test_frontend_v03.cpp -Lbuild -lCipher5200 -lz $(LDFLAGS) -o build/cipher5200_frontend_v03_tests
+	./build/cipher5200_frontend_v03_tests
 	python3 tests/test_zip_loader_cp20.py build/libCipher5200.so
 clean:
 	rm -rf build

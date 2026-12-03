@@ -1,13 +1,13 @@
 # Architecture — Cipher5200
 
-**Version:** v0.2 pre-alpha · **Language:** C++17 · **Primary target:** Ubuntu Linux/X11
+**Version:** v0.3 pre-alpha · **Language:** C++17 · **Primary target:** Ubuntu Linux/X11
 
 Cipher5200 separates emulation logic from the presentation layer. The core is compiled as `libCipher5200.so`, and the Linux frontend links against the public C ABI rather than embedding the core into the windowing code.
 
 ## Data flow
 
 ```text
-          Native X11 frontend (src/frontend/X11Main.cpp)
+          SDL2 desktop (src/frontend/DesktopMain.cpp)
                 keyboard/controller input, menus, video, optional audio
                                |
                           C ABI v1
@@ -35,8 +35,10 @@ The standalone library owns CPU/memory/register state, cartridge contents, rende
 | `src/core/Pokey.cpp` | POKEY timing, audio generation, input and IRQ paths |
 | `src/core/ZipRom.cpp` | Bounded, CRC-checked single-ROM ZIP loader |
 | `src/core/CApi.cpp` | Exports opaque-handle C ABI v1 |
-| `src/frontend/X11Main.cpp` | Native X11 window, menus, input and presentation |
-| `src/core/Input.cpp` | Frontend input-mapping integration |
+| `src/frontend/DesktopMain.cpp` | SDL2 desktop app, four-port controls, menus, capture, state/TAS orchestration |
+| `src/frontend/DesktopUi.hpp`, `NativeChooser.hpp`, `HostFeatures.hpp` | CipherSMS-derived drawing, controller and capture helpers, GTK helper process, file and replay codecs |
+| `src/frontend/X11Main.cpp` | Optional legacy X11 frontend |
+| `src/core/Input.cpp` | Legacy frontend input-mapping integration |
 | `tests/` | CPU, hardware, C ABI and loader regression suites |
 
 ## API contract
@@ -44,6 +46,10 @@ The standalone library owns CPU/memory/register state, cartridge contents, rende
 The **only stable binary interface** is `include/Cipher5200/cipher5200.h`, version `CIPHER5200_ABI_VERSION == 1`. Core C++ headers are implementation interfaces and are not a stable external ABI. Clients create and destroy an opaque handle, import a BIOS, load a cartridge, update logical buttons, run frames and copy video/audio data. The API is not designed for concurrent unsynchronized calls on a single handle.
 
 For detailed functions, memory ownership and output formats, see [Core ABI](CORE_ABI.md).
+
+## v0.3 host boundary
+
+The frontend owns input bindings, journal encoding, save slots, TAS, history eviction, cheat lists, file dialogs, speed and capture. Three additive C ABI hooks provide a copy of opaque machine state, a RAM-only write and a four-bit host POKEY output mask. Core hardware registers and timers are not altered by audio selection. No CPU, ANTIC, GTIA, cartridge or POKEY timing algorithms were replaced.
 
 ## What remains incomplete
 

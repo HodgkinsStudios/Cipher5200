@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release-oriented build: ONLY standalone core + native X11 emulator, no tests.
+# Release-oriented build: ONLY standalone core + SDL2 desktop emulator, no tests.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${CIPHER5200_BUILD_DIR:-${ROOT}/build/emulator-only}"

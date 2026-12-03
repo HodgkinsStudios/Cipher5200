@@ -4,7 +4,7 @@
 
 ## Supported input
 
-From the original native X11 frontend use **File → Load Atari 5200 ROM / ZIP**. The same loader is reachable through the C API `cipher5200_load_rom(handle, path)` or the executable's `--rom /path/to/game.zip` argument. Supply your own Atari 5200 BIOS separately using the File menu or `--bios`.
+From the v0.3 SDL2 desktop use **File → Load Rom**. The same loader is reachable through the C API `cipher5200_load_rom(handle, path)` or the executable's `--rom /path/to/game.zip` argument. Supply your own Atari 5200 BIOS separately using the File menu or `--bios`.
 
 - Raw cartridge files with `.a52`, `.bin`, `.rom`, `.car` suffixes (subject to known cartridge map), and `CART` headers with supported type IDs.
 - A ZIP archive containing **exactly one** `.a52`, `.bin`, `.rom`, or `.car` entry. Candidate suffix checks are case-insensitive; nested paths, ZIP comments, unrelated README entries and data-descriptor ZIPs are accepted.
@@ -24,4 +24,4 @@ A multi-game collection archive, including a ZIP with hundreds of Atari 5200 ROM
 
 `tests/test_zip_loader_cp20.py` tests stored/Deflate, comments, nested names, case variations, CART headers, renamed ZIP signatures, data descriptors, ambiguity, CRC failures, malformed metadata, encryption flags, the size limit and preservation on failed loads. See [compatibility](COMPATIBILITY.md) for the current BIOS-backed survey and its limits.
 
-Implementation: `src/core/ZipRom.cpp`, `src/core/Core.cpp`, and `src/frontend/X11Main.cpp`. Compile-time dependency: `zlib1g-dev` on Ubuntu.
+Implementation: `src/core/ZipRom.cpp`, `src/core/Core.cpp`, and `src/frontend/DesktopMain.cpp`. Compile-time dependency: `zlib1g-dev` on Ubuntu.

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0 — UI/Frontend update (local pre-alpha candidate)
+
+- Ported the CipherSMS SDL2 desktop style, native GTK3 file/folder chooser, menus, status bar, About panel, fullscreen modes, toasts and capture tools.
+- Added four-port input remapping, analog controller axes, keypad, hotplug discovery, host speed control, mute and POKEY channel selection.
+- Added five save slots with cached in-process snapshots and persistent checked input replay, bounded rewind, TAS input files, and per-ROM RAM freeze codes.
+- Preserved hardware execution and C ABI v1; added opaque clone, RAM-only write and host audio-mask hooks. Legacy X11 frontend remains optional.
+- Updated CMake, Makefile, Code::Blocks, local CI configuration and documentation. 37/37 regression groups and virtual-display desktop smoke passed; no new full-collection compatibility claim.
+
 ## v0.2.0 — Pre-alpha (release candidate)
 
 ### Hardware and compatibility
