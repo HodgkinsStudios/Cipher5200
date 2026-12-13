@@ -39,12 +39,60 @@ def wait_for(test, desc, timeout=8):
         time.sleep(.1)
     raise RuntimeError('Timeout: '+desc)
 
+# X11 may list a GTK/SDL window before it is mapped. A focus request then
+# raises asynchronous BadMatch (or BadWindow if the dialog is being destroyed).
+# Retry only those transient errors; all other X errors remain test failures.
+x.XSync.argtypes = [C.c_void_p, C.c_int]
+x.XGetInputFocus.argtypes = [C.c_void_p, C.POINTER(C.c_ulong), C.POINTER(C.c_int)]
+x.XSetErrorHandler.argtypes = [C.c_void_p]
+x.XSetErrorHandler.restype = C.c_void_p
+
+class XErrorEvent(C.Structure):
+    _fields_ = [('type', C.c_int), ('display', C.c_void_p),
+                ('resourceid', C.c_ulong), ('serial', C.c_ulong),
+                ('error_code', C.c_ubyte), ('request_code', C.c_ubyte),
+                ('minor_code', C.c_ubyte)]
+
+ErrorHandler = C.CFUNCTYPE(C.c_int, C.c_void_p, C.POINTER(XErrorEvent))
+
 def focus(title):
-    def window():
-        tree=S.check_output(["xwininfo","-root","-tree"],text=True)
-        return next((int(re.search(r"0x[0-9a-f]+", line).group(),16) for line in tree.splitlines() if f'"{title}' in line),0)
-    wait_for(window,"window "+title)
-    x.XSetInputFocus(d,window(),1,0);x.XFlush(d);time.sleep(.2)
+    def try_focus():
+        tree = S.check_output(['xwininfo', '-root', '-tree'], text=True)
+        candidates = []
+        for line in tree.splitlines():
+            if f'"{title}' not in line:
+                continue
+            match = re.search(r'0x[0-9a-fA-F]+', line)
+            if match:
+                candidates.append(int(match.group(), 16))
+        for wid in candidates:
+            info = S.run(['xwininfo', '-id', hex(wid)], text=True,
+                         stdout=S.PIPE, stderr=S.DEVNULL)
+            if info.returncode or 'Map State: IsViewable' not in info.stdout:
+                continue
+            errors = []
+            @ErrorHandler
+            def on_error(display, event):
+                errors.append((event.contents.error_code, event.contents.request_code))
+                return 0
+            x.XSync(d, 0)
+            old_handler = x.XSetErrorHandler(C.cast(on_error, C.c_void_p))
+            try:
+                x.XSetInputFocus(d, wid, 1, 0)
+                x.XSync(d, 0)
+                actual = C.c_ulong()
+                revert = C.c_int()
+                x.XGetInputFocus(d, C.byref(actual), C.byref(revert))
+                x.XSync(d, 0)
+            finally:
+                x.XSetErrorHandler(old_handler)
+            if any(code not in (3, 8) for code, _ in errors):
+                raise RuntimeError('Unexpected X11 focus error: ' + repr(errors))
+            if not errors and actual.value == wid:
+                return True
+        return False
+    wait_for(try_focus, 'viewable and focused window ' + title, timeout=15)
+    time.sleep(.2)
 
 def select_path(path):
     key('l',ctrl=True,delay=.25)
