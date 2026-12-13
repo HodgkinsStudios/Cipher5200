@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.1 — CipherNES desktop overhaul (local candidate)
+
+- Six menus, seven-section Preferences, system/light/dark appearance, Cairo text with bitmap fallback, compact controls, redesigned four-port controller configuration, idle screen, keyboard navigation and shortcut reference.
+- Preserve host commands and C52RPL2 replay data; standalone paths confined to the application root (including custom automatic AVI locations).
+- Original core and public headers unchanged. Release CTest: 38/38; 215/215 ROM comparison matches; fresh 600-frame execution survey completes 215/215 with matching historical metrics. Virtual-display interaction, cross-session restore, GTK chooser and synthetic TAS playback pass. Historical visual startup compatibility is not newly certified.
+- No GitHub writes. Physical device and target-host checks remain pending. Fix release version guard, relative runtime library path, no-Cairo menu layout and Makefile storage-test registration.
+
 ## v0.3.0 — UI/Frontend update (local pre-alpha candidate)
 
 - Ported the CipherSMS SDL2 desktop style, native GTK3 file/folder chooser, menus, status bar, About panel, fullscreen modes, toasts and capture tools.

@@ -6,7 +6,7 @@
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake make zlib1g-dev python3 libsdl2-2.0-0 libgtk-3-0
+sudo apt install build-essential cmake make zlib1g-dev python3 libsdl2-2.0-0 libgtk-3-0 libcairo2
 ```
 
 Install `xvfb` for virtual-display smoke checks. SDL2 and GTK3 are loaded at runtime; no SDL2 or GTK3 development headers are needed. GTK3 may be called `libgtk-3-0t64` on newer Ubuntu. Missing GTK3 disables native file/folder dialogs, but command-line and drag/drop media loading remain available.
@@ -19,8 +19,8 @@ The scripts are independent and deliberately use **different CMake build directo
 ./scripts/build_emulator_only.sh      # executable + libCipher5200.so only
 ./build/emulator-only/Cipher5200
 
-./scripts/build.sh                    # emulator, core and 37 CTest groups
-./scripts/build.sh --test             # rebuild and run all 37 CTest groups
+./scripts/build.sh                    # emulator, core and 38 CTest groups
+./scripts/build.sh --test             # rebuild and run all 38 CTest groups
 ./build/full/Cipher5200
 ```
 
@@ -30,7 +30,7 @@ Both scripts accept `CIPHER5200_JOBS` (default `2`), `CIPHER5200_BUILD_TYPE` (de
 
 ```bash
 make -j2                       # SDL2 desktop executable and standalone shared core
-make test                      # builds and runs all legacy and v0.3 regression tests
+make test                      # builds and runs all legacy and frontend regression tests
 make clean                     # removes only the Makefile's build/ tree
 ./build/Cipher5200
 ```
@@ -66,3 +66,16 @@ For the new hotkey and capture smoke check (requires `xvfb`, `xauth`, `libxtst6`
 ```bash
 xvfb-run -a -s '-screen 0 1280x900x24' python3 tests/frontend_desktop_smoke.py build/full/Cipher5200
 ```
+
+Optional `libcairo2` runtime enables anti-aliased desktop text; no Cairo or SDL2 development headers are required for the dynamically loaded desktop.
+
+## Local release packaging (no publication)
+
+```bash
+sudo apt install zip unzip
+./scripts/build_emulator_only.sh
+./scripts/package_release.sh build/emulator-only dist
+(cd dist && sha256sum -c SHA256SUMS.txt)
+```
+
+The binary ZIP contains only the SDL2 emulator, required shared core, public documentation, logo, screenshots and notices. No media or user data are bundled. CI targets Ubuntu 24.04 x86-64; local binaries inherit the builder's libc/libstdc++ requirements. The manually dispatched GitHub release workflow builds/tests first and publishes only when its publication input is explicitly enabled.

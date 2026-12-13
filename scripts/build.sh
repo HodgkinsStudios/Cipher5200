@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full developer build: core, native X11 frontend and all automated test binaries.
+# Full developer build: core, SDL2 desktop frontend and all automated test binaries.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${CIPHER5200_BUILD_DIR:-${ROOT}/build/full}"

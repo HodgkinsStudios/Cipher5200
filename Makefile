@@ -10,13 +10,15 @@ UILIBS = -ldl -pthread -lz
 .PHONY: all core frontend test clean
 all: frontend
 core: $(CORE)
-$(CORE): $(CORE_SOURCES) include/Cipher5200/Core.hpp include/Cipher5200/Cpu.hpp include/Cipher5200/cipher5200.h
+$(CORE): $(CORE_SOURCES) $(wildcard include/Cipher5200/*.hpp include/Cipher5200/*.h src/core/*.hpp)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -DCIPHER5200_BUILDING_CORE -shared -Wl,-soname,libCipher5200.so $(CORE_SOURCES) -lz -o $@
 frontend: build/Cipher5200
-build/Cipher5200: $(CORE) src/frontend/DesktopMain.cpp $(wildcard src/frontend/*.hpp) src/frontend/sdl2_minimal.h
+build/Cipher5200: $(CORE) src/frontend/DesktopMain.cpp $(wildcard src/frontend/*.hpp) src/frontend/sdl2_minimal.h src/frontend/DesktopStyle.h
 	$(CXX) $(CXXFLAGS) $(UIFLAGS) src/frontend/DesktopMain.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o $@ $(UILIBS)
 test: $(CORE)
+	$(CXX) $(CXXFLAGS) tests/test_frontend_paths.cpp -o build/cipher5200_frontend_paths_tests
+	./build/cipher5200_frontend_paths_tests
 	$(CXX) $(CXXFLAGS) tests/test_core.cpp src/core/Input.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_core_tests
 	$(CXX) $(CXXFLAGS) tests/test_cpu.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_cpu_tests
 	$(CXX) $(CXXFLAGS) tests/test_video.cpp -Lbuild -lCipher5200 $(LDFLAGS) -o build/cipher5200_video_tests

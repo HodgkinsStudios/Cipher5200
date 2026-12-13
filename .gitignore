@@ -39,3 +39,9 @@ ROMs/
 roms/
 BIOS/
 bios/
+
+# Local release output and emulator captures
+/dist/
+*.avi
+*.tas
+*.zip

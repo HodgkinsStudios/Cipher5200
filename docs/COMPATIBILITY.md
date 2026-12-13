@@ -1,4 +1,6 @@
-# Atari 5200 ROM compatibility — v0.2
+# Atari 5200 ROM compatibility — v0.3.1
+
+The reviewed title-screen observations below are historical v0.2 evidence; v0.3.1 repeats the execution survey with matching metrics.
 
 **Scope:** title screen, menu, attract mode, recognizable gameplay or equivalent demo/diagnostic display. Not full-game playability or reference-hardware accuracy.
 
@@ -252,3 +254,11 @@ All 215 files (212 unique byte images) completed 600 simulated frames. All 1,075
 
 ## Known limitations
 All seven former issue candidates now demonstrate initial operation. Bounty Bob and Doom benefited from general ANTIC decoding and analog range fixes. Spitfire needed its documented keypad sequence; the other four show initial interactive gameplay. Later levels, reference graphics, audio, real controllers and full-speed performance remain unverified. No ROM is certified fully playable. See [Accuracy](ACCURACY.md).
+
+## v0.3.1 regression comparison
+
+All 215 files matched the v0.3.0 build in the 120-frame input-driven comparison (sampled video and drained PCM SHA-256). 214 completed; Gorf stopped after 60 frames in both. This new result does not supersede the historical title-screen status table. See `verification/rom_comparison.csv` and TESTING.md.
+
+## v0.3.1 release-candidate execution sweep
+
+On 2026-12-13 all 215 supplied files (212 unique SHA-256 images) completed the 600-frame BIOS-backed survey: 129,000 frames total, no load rejects or CPU stops. The BIOS hash above, all 215 cartridge hashes, filenames, execution status, frames, final PC, halt flags, nonzero audio sample counts and sampled color statistics match the historical CSV row by row. Gorf completes this later-Start-input survey; the earlier 120-frame comparison stopped identically in both versions. The core and public headers are unchanged. This verifies execution and regression metrics, not a fresh human review of every title screen or full-game playability. [Fresh execution CSV](verification/v031_startup_execution.csv).

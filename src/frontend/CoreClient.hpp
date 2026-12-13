@@ -1,5 +1,6 @@
 #pragma once
 #include "Cipher5200/cipher5200.h"
+#include "DataPaths.hpp"
 #include <filesystem>
 #include <string>
 #include <cstdlib>
@@ -13,14 +14,12 @@ struct ClientResult {
 };
 class CoreClient {
 public:
-    CoreClient():handle_(cipher5200_create(nullptr)) {}
+    CoreClient():handle_(cipher5200_create(defaultDataDirectory().c_str())) {}
     ~CoreClient() { cipher5200_destroy(handle_); }
     CoreClient(const CoreClient&) = delete;
     CoreClient& operator=(const CoreClient&) = delete;
     static std::filesystem::path defaultDataDirectory() {
-        if (const char* home=std::getenv("HOME"); home && *home)
-            return std::filesystem::path(home)/".local/share/HodgkinsStudios/Cipher5200";
-        return std::filesystem::current_path()/"Cipher5200_user_data";
+        return c52paths::root();
     }
     ClientResult reset() { return {cipher5200_reset(handle_)!=0,cipher5200_last_message(handle_)}; }
     ClientResult loadCartridge(const std::string& p) { return {cipher5200_load_rom(handle_,p.c_str())!=0,cipher5200_last_message(handle_)}; }

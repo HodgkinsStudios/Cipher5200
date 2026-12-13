@@ -1,16 +1,18 @@
-name: Cipher5200 v0.3 pre-release
+name: Cipher5200 v0.3.1 pre-release
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/prerelease-v03.yml'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish v0.3.1 after all checks pass'
+        type: boolean
+        default: false
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: cipher5200-v0.3.0-release
+  group: cipher5200-v0.3.1-release
   cancel-in-progress: false
 
 jobs:
@@ -25,10 +27,10 @@ jobs:
       - name: Install build and test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake make pkg-config libsdl2-2.0-0 libgtk-3-0t64 libx11-dev zlib1g-dev python3 xvfb xauth libxtst6 zip
+          sudo apt-get install -y build-essential cmake make pkg-config libsdl2-2.0-0 libgtk-3-0t64 libcairo2 libx11-dev zlib1g-dev python3 xvfb xauth libxtst6 zip unzip x11-utils
       - name: Verify version and run regressions
         run: |
-          grep -F 'project(Cipher5200 VERSION 0.3.0 LANGUAGES C CXX)' CMakeLists.txt
+          grep -F 'project(Cipher5200 VERSION 0.3.1 LANGUAGES C CXX)' CMakeLists.txt
           ./scripts/build.sh --test
       - name: Build emulator only
         run: ./scripts/build_emulator_only.sh
@@ -36,28 +38,27 @@ jobs:
         run: |
           SDL_AUDIODRIVER=dummy xvfb-run -a ./build/emulator-only/Cipher5200 --smoke-test
           xvfb-run -a -s '-screen 0 1280x900x24' python3 tests/frontend_desktop_smoke.py build/full/Cipher5200
+          xvfb-run -a -s '-screen 0 1280x900x24' python3 tests/frontend_native_tas_smoke.py build/full/Cipher5200
       - name: Package and test Linux release asset
         run: |
           set -euo pipefail
-          mkdir -p dist/Cipher5200
-          cp build/emulator-only/Cipher5200 dist/Cipher5200/
-          cp -L build/emulator-only/libCipher5200.so.1 dist/Cipher5200/libCipher5200.so.1
-          cp README.md NOTICE.md dist/Cipher5200/
-          mkdir -p dist/Cipher5200/third_party
-          cp -r third_party/ciphernes_ui third_party/ciphersms_ui dist/Cipher5200/third_party/
-          cp docs/USER_GUIDE.md dist/Cipher5200/
-          SDL_AUDIODRIVER=dummy xvfb-run -a dist/Cipher5200/Cipher5200 --smoke-test
-          (cd dist && zip -qr Cipher5200_v0.3_Linux_x86_64.zip Cipher5200)
-          (cd dist && sha256sum Cipher5200_v0.3_Linux_x86_64.zip > SHA256SUMS.txt)
+          ./scripts/package_release.sh build/emulator-only dist
+          cp docs/RELEASE_NOTES.md dist/release-notes.md
+          tmpdir=$(mktemp -d)
+          trap 'rm -rf "$tmpdir"' EXIT
+          unzip -q dist/Cipher5200_v0.3.1_Linux_x86_64.zip -d "$tmpdir"
+          HOME="$tmpdir/home" SDL_AUDIODRIVER=dummy xvfb-run -a "$tmpdir/Cipher5200/Cipher5200" --smoke-test
       - uses: actions/upload-artifact@v4
         with:
-          name: cipher5200-v0.3-linux
+          name: cipher5200-v0.3.1-linux
           path: |
-            dist/Cipher5200_v0.3_Linux_x86_64.zip
+            dist/Cipher5200_v0.3.1_Linux_x86_64.zip
             dist/SHA256SUMS.txt
+            dist/release-notes.md
           if-no-files-found: error
 
   publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -66,8 +67,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: cipher5200-v0.3-linux
-      - name: Publish v0.3.0 pre-release
+          name: cipher5200-v0.3.1-linux
+      - name: Publish v0.3.1 pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -75,35 +76,18 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS.txt
-          if gh release view v0.3.0 >/dev/null 2>&1; then
-            echo 'Release v0.3.0 already exists; refusing to overwrite it.'
+          if gh release view v0.3.1 >/dev/null 2>&1; then
+            echo 'Release v0.3.1 already exists; refusing to overwrite it.'
             exit 1
           fi
           # Refuse to reuse an existing tag pointing to a different commit.
-          if gh api "repos/$GH_REPO/git/ref/tags/v0.3.0" >/dev/null 2>&1; then
-            echo 'Tag v0.3.0 already exists; review it before publishing.'
+          if gh api "repos/$GH_REPO/git/ref/tags/v0.3.1" >/dev/null 2>&1; then
+            echo 'Tag v0.3.1 already exists; review it before publishing.'
             exit 1
           fi
-          cat > release-notes.md <<'EOF'
-          ## UI/Frontend update
-
-          - CipherSMS-style SDL2 desktop with native GTK3 dialogs, drag-and-drop and fullscreen modes.
-          - Four Atari 5200 controller ports, analog/keypad remapping and gamepad hotplug.
-          - Five save-state slots, rewind, fast-forward, speed control, TAS, RAM freeze cheats and POKEY channel controls.
-          - PNG screenshots and AVI recording with PCM audio.
-          - Standalone C++17 core and C ABI v1 retained; optional legacy X11 frontend remains available.
-
-          ## Verification and limitations
-
-          This pre-release requires the automated regression suite and virtual-display frontend smoke tests to pass before publication. The 215/215 BIOS-backed ROM startup survey is inherited from v0.2, not a new full-game compatibility result. Cross-session save states use deterministic input replay; rewind is bounded. Physical controller, speaker and native-dialog testing remains incomplete.
-
-          ## Linux package
-
-          Built on Ubuntu 24.04 x86-64. Extract the ZIP and keep the executable and shared library together. SDL2 and GTK3 runtimes are required. No proprietary BIOS or game ROM files are bundled. See the repository README and user guide.
-          EOF
-          gh release create v0.3.0 Cipher5200_v0.3_Linux_x86_64.zip SHA256SUMS.txt \
+          gh release create v0.3.1 Cipher5200_v0.3.1_Linux_x86_64.zip SHA256SUMS.txt \
             --target "$RELEASE_TARGET" \
-            --title "Cipher5200 v0.3 — UI/Frontend Update" \
+            --title "Cipher5200 v0.3.1 — CipherNES Desktop Overhaul" \
             --notes-file release-notes.md \
             --prerelease
-          gh release view v0.3.0 --json url,isPrerelease,tagName,assets
+          gh release view v0.3.1 --json url,isPrerelease,tagName,assets

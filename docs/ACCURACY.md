@@ -1,6 +1,6 @@
 # Hardware accuracy and limitations
 
-Cipher5200 v0.3 is a pre-alpha implementation of the Atari 5200. It is not cycle-exact, and startup compatibility is distinct from hardware fidelity.
+Cipher5200 v0.3.1 is a pre-alpha implementation of the Atari 5200. It is not cycle-exact, and startup compatibility is distinct from hardware fidelity.
 
 | Subsystem | Current implementation | Remaining work |
 |---|---|---|
@@ -16,8 +16,12 @@ Cipher5200 v0.3 is a pre-alpha implementation of the Atari 5200. It is not cycle
 
 The independent Klaus Dormann NMOS 6502 functional test passed during CP35/CP36 (success loop `$3469`, 30,646,177 instructions); it was not rerun for v0.2 preparation. The production CPU is unchanged from that checkpoint. Internal tests cover 524,288 arithmetic combinations and representative bus and interrupt sequences. No external ROM or BIOS data is included.
 
-The v0.3 release retains the v0.2/CP40 hardware implementation; host-only snapshot, RAM-write and audio-output hooks were added. The full ROM sweep is inherited. See [Compatibility](COMPATIBILITY.md) for the fresh full-ROM survey, [Testing](TESTING.md) for its reproduction and [Changelog](../CHANGELOG.md) for changes since v0.1. No claim of exact audio/video reproduction, full-game playability or locked full speed is made.
+The v0.3 release retains the v0.2/CP40 hardware implementation; host-only snapshot, RAM-write and audio-output hooks were added. The full ROM sweep is inherited. See [Compatibility](COMPATIBILITY.md) for the historical reviewed startup survey and fresh v0.3.1 execution survey, [Testing](TESTING.md) for its reproduction and [Changelog](../CHANGELOG.md) for changes since v0.1. No claim of exact audio/video reproduction, full-game playability or locked full speed is made.
 
 ## References
 
 Hardware development used the Altirra Hardware Reference Manual, Atari 5200 technical/developer documentation, historical Atari800 5200 memory decoding and NMOS 6502 instruction/interrupt references. The nominal analog endpoints are not physical calibration measurements. Future fixes should reproduce hardware behavior generally, not rely on title-specific exceptions.
+
+**v0.3.1:** No core source or public header changes. All 215 short regression comparisons match v0.3.0, including the identical Gorf stop; this is not a new hardware accuracy or title-screen certification. See TESTING.md.
+
+Release-candidate verification: all 215 files complete the 600-frame sweep with historical execution metrics unchanged. No new hardware-accuracy claim is made.

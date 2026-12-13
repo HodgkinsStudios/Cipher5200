@@ -1,6 +1,6 @@
 # Architecture — Cipher5200
 
-**Version:** v0.3 pre-alpha · **Language:** C++17 · **Primary target:** Ubuntu Linux/X11
+**Version:** v0.3.1 pre-alpha · **Language:** C++17 · **Primary target:** Ubuntu Linux/X11
 
 Cipher5200 separates emulation logic from the presentation layer. The core is compiled as `libCipher5200.so`, and the Linux frontend links against the public C ABI rather than embedding the core into the windowing code.
 
@@ -54,3 +54,7 @@ The frontend owns input bindings, journal encoding, save slots, TAS, history evi
 ## What remains incomplete
 
 The CPU bus clock synchronizes POKEY and normal ANTIC DMA. ANTIC schedules refresh, display-list instruction and operand reads, player/missile and playfield/glyph DMA. CPU reads stall for DMA while writes progress. Incremental raster spans incorporate delayed GTIA writes, collision clears and sprite latches. POKEY clocks keypad and potentiometer scanning. Timing remains approximate at individual color-clock, subcycle and abnormal-DMA boundaries. The frame budget is 262 × 114 master-cycle slots with instruction overrun accounting, not proof of hardware-exact frames. See [Accuracy and limitations](ACCURACY.md).
+
+## v0.3.1 presentation layer
+
+`DesktopStyle.h` adapts CipherNES theme tokens and bounded Cairo texture/width caches. `DesktopMain.cpp` centralizes six menus and seven preference pages around existing host dispatch. `DataPaths.hpp` provides standalone path containment and HOME resolution shared with the optional X11 application. No changes to core or public headers.

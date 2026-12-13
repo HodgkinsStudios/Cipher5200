@@ -1,5 +1,6 @@
 #pragma once
 #include "Cipher5200/cipher5200.h"
+#include "DataPaths.hpp"
 #include <array>
 #include <cstring>
 #include <zlib.h>
@@ -30,7 +31,7 @@ inline bool atomicWrite(const fs::path& p,const Bytes& b){
     if(ok){fs::rename(tmp,p,ec);ok=!ec;}if(!ok)fs::remove(tmp,ec);return ok;
 }
 inline bool atomicText(const fs::path& p,const std::string& t){return atomicWrite(p,Bytes(t.begin(),t.end()));}
-inline fs::path dataRoot(){const char* h=getenv("HOME");return h&&*h?fs::path(h)/".local/share/HodgkinsStudios/Cipher5200":fs::current_path()/"Cipher5200_user_data";}
+inline fs::path dataRoot(){return c52paths::root();}
 inline std::string hex(unsigned x,int width){std::ostringstream o;o<<std::hex<<std::uppercase<<std::setw(width)<<std::setfill('0')<<x;return o.str();}
 inline std::string safe(std::string s){for(char& c:s)if(!std::isalnum(static_cast<unsigned char>(c))&&c!='-'&&c!='_')c='_';if(s.size()>96)s.resize(96);return s.empty()?"5200":s;}
 inline std::string identity(const fs::path& p){auto b=read(p);if(b.empty())return {};return safe(p.stem().string())+"-"+hex(::crc32(0,b.data(),b.size()),8);}
@@ -48,7 +49,8 @@ inline bool decodeReplay(const Bytes& b,std::vector<InputFrame>& out,uint32_t ro
     if(b.size()<24||std::memcmp(b.data(),"C52RPL2\0",8)||get32(b.data()+8)!=rom||get32(b.data()+12)!=bios)return false;
     uint32_t n=get32(b.data()+16);if(n>600000||uint64_t(n)*35+24>b.size()||get32(b.data()+b.size()-4)!=::crc32(0,b.data(),b.size()-4))return false;
     std::vector<InputFrame> v;v.reserve(n);size_t p=20,end=b.size()-4;for(uint32_t i=0;i<n;++i){if(end-p<35)return false;InputFrame f;f.ports=b[p++];if(f.ports>15)return false;for(auto& x:f.buttons){x=get32(b.data()+p);p+=4;if(x>>21)return false;}for(auto& x:f.axes){x=int16_t(uint16_t(b[p])|(uint16_t(b[p+1])<<8));p+=2;}f.audioMask=b[p++];auto count=b[p++];if(f.audioMask>15||count>16||end-p<size_t(count)*3)return false;for(unsigned j=0;j<count;++j){uint16_t a=uint16_t(b[p])|(uint16_t(b[p+1])<<8);if(a>=0x4000)return false;f.patches.push_back({a,b[p+2]});p+=3;}v.push_back(std::move(f));}
-    if(p!=end)return false;out=std::move(v);return true;
+    if(p!=end)return false;
+    out=std::move(v);return true;
 }
 inline bool parsePatch(const std::string& text,RamPatch& patch){if(text.size()!=7||text[4]!=':')return false;unsigned a=0,v=0;for(size_t i=0;i<text.size();++i){if(i==4)continue;unsigned char c=std::toupper(static_cast<unsigned char>(text[i]));unsigned d=c>='0'&&c<='9'?c-'0':c>='A'&&c<='F'?c-'A'+10:16;if(d>15)return false;if(i<4)a=a*16+d;else v=v*16+d;}if(a>=0x4000)return false;patch={uint16_t(a),uint8_t(v)};return true;}
 }

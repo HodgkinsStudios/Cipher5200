@@ -1,0 +1,4 @@
+#include "../src/frontend/DataPaths.hpp"
+#include <cassert>
+#include <iostream>
+int main(){namespace fs=std::filesystem;auto base=fs::temp_directory_path()/ ("cipher5200-path-test-"+std::to_string(getpid()));fs::create_directories(base);setenv("HOME",base.c_str(),1);auto r=c52paths::root();assert(r==base/".local/share/HodgkinsStudios/Cipher5200");fs::create_directories(r/"Videos");assert(c52paths::output(r,r/"Videos")==r/"Videos");assert(c52paths::output(r,base/"external").empty());assert(c52paths::output(r,r/"../external").empty());fs::create_directories(base/"external");fs::create_directory_symlink(base/"external",r/"Videos/escape");assert(c52paths::output(r,r/"Videos/escape").empty());fs::create_directory_symlink(base/"external",r/"TAS");bool caught=false;try{c52paths::root();}catch(const std::runtime_error&){caught=true;}assert(caught);fs::remove_all(base);std::cout<<"Standalone storage policy passed\n";}

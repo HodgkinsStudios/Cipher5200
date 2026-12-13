@@ -11,7 +11,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake make pkg-config libsdl2-2.0-0 libgtk-3-0t64 libx11-dev zlib1g-dev python3 xvfb xauth libxtst6
+          sudo apt-get install -y build-essential cmake make pkg-config libsdl2-2.0-0 libgtk-3-0t64 libcairo2 libx11-dev zlib1g-dev python3 xvfb xauth libxtst6 x11-utils
       - name: Build and run regression tests
         run: ./scripts/build.sh --test
       - name: Build emulator only
@@ -20,3 +20,5 @@ jobs:
         run: SDL_AUDIODRIVER=dummy xvfb-run -a ./build/emulator-only/Cipher5200 --smoke-test
       - name: Desktop hotkeys and capture smoke
         run: xvfb-run -a -s '-screen 0 1280x900x24' python3 tests/frontend_desktop_smoke.py build/full/Cipher5200
+      - name: Native ROM chooser and TAS lifecycle
+        run: xvfb-run -a -s '-screen 0 1280x900x24' python3 tests/frontend_native_tas_smoke.py build/full/Cipher5200

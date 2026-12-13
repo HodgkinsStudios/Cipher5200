@@ -4,7 +4,7 @@
 
 ## Supported input
 
-From the v0.3 SDL2 desktop use **File → Load Rom**. The same loader is reachable through the C API `cipher5200_load_rom(handle, path)` or the executable's `--rom /path/to/game.zip` argument. Supply your own Atari 5200 BIOS separately using the File menu or `--bios`.
+From the v0.3.1 SDL2 desktop use **File → Open ROM...**. The same loader is reachable through the C API `cipher5200_load_rom(handle, path)` or the executable's `--rom /path/to/game.zip` argument. Supply your own Atari 5200 BIOS separately using the File menu or `--bios`.
 
 - Raw cartridge files with `.a52`, `.bin`, `.rom`, `.car` suffixes (subject to known cartridge map), and `CART` headers with supported type IDs.
 - A ZIP archive containing **exactly one** `.a52`, `.bin`, `.rom`, or `.car` entry. Candidate suffix checks are case-insensitive; nested paths, ZIP comments, unrelated README entries and data-descriptor ZIPs are accepted.
