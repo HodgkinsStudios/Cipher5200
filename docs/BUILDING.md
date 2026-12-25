@@ -1,4 +1,6 @@
-# Cipher5200 — Developer Building Guide
+# Cipher5200 — Build and installation
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 **Target:** Ubuntu Linux, C++17, Code::Blocks-compatible project. **Interface:** SDL2 desktop (X11/XWayland), separate `libCipher5200.so` core. No BIOS or game files are distributed.
 
@@ -6,10 +8,10 @@
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake make zlib1g-dev python3 libsdl2-2.0-0 libgtk-3-0 libcairo2
+sudo apt install build-essential cmake make zlib1g-dev python3 libsdl2-2.0-0 libgtk-3-0t64 libcairo2
 ```
 
-Install `xvfb` for virtual-display smoke checks. SDL2 and GTK3 are loaded at runtime; no SDL2 or GTK3 development headers are needed. GTK3 may be called `libgtk-3-0t64` on newer Ubuntu. Missing GTK3 disables native file/folder dialogs, but command-line and drag/drop media loading remain available.
+Install `xvfb` for virtual-display smoke checks. SDL2 and GTK3 are loaded at runtime; no SDL2 or GTK3 development headers are needed. Older Ubuntu releases may use `libgtk-3-0` instead of `libgtk-3-0t64`. Missing GTK3 disables native file/folder dialogs, but command-line and drag/drop media loading remain available.
 
 ## Recommended scripts
 
