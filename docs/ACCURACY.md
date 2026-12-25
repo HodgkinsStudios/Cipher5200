@@ -1,4 +1,6 @@
-# Hardware accuracy and limitations
+# Cipher5200 — Hardware accuracy and limitations
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 Cipher5200 v0.3.1 is a pre-alpha implementation of the Atari 5200. It is not cycle-exact, and startup compatibility is distinct from hardware fidelity.
 
@@ -13,6 +15,8 @@ Cipher5200 v0.3.1 is a pre-alpha implementation of the Atari 5200. It is not cyc
 | Frontend | SDL2; four ports, analog and keypad input, SDL queued PCM; optional legacy X11 | Physical device testing, portability and performance profiling |
 
 ## Verification boundaries
+
+See [testing and reproduction](TESTING.md) for the recorded regression groups and reproduction procedures, and [game compatibility](COMPATIBILITY.md) for the separate cartridge inventory. A comprehensive scored external diagnostic ROM register is not established in the published evidence.
 
 The independent Klaus Dormann NMOS 6502 functional test passed during CP35/CP36 (success loop `$3469`, 30,646,177 instructions); it was not rerun for v0.2 preparation. The production CPU is unchanged from that checkpoint. Internal tests cover 524,288 arithmetic combinations and representative bus and interrupt sequences. No external ROM or BIOS data is included.
 
