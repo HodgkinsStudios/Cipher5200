@@ -1,9 +1,11 @@
-# Verification and reproduction — v0.3.1
+# Cipher5200 — Testing and reproduction
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 ## v0.3.1 release-candidate validation (2026-12-13)
 
 - Clean Release CMake builds with GCC and Clang; both 38/38 groups pass, including storage containment, C ABI, CPU, hardware, ZIP and host replay tests. Core/public-header hashes checked against the original baseline.
-- Fresh BIOS-backed 600-frame survey: 215/215 files finish, 129,000 frames; no rejects or stops. All per-row cartridge identities and execution/CPU/audio/color statistics match the historical CSV. See [fresh execution CSV](verification/v031_startup_execution.csv). Earlier 120-frame Gorf stop is input-dependent evidence, not a newly introduced failure.
+- BIOS-backed 600-frame execution verification: 215/215 files finish, 129,000 frames; no rejects or stops. All per-row cartridge identities and execution/CPU/audio/color statistics match the historical CSV. See [fresh execution CSV](verification/v031_startup_execution.csv). Earlier 120-frame Gorf stop is input-dependent evidence, not a newly introduced failure.
 - Virtual-display desktop hotkeys, save/restore across processes, PNG, AVI, fullscreen; GTK ROM chooser cancel/select; synthetic-media TAS record, select and play to completion. The GTK test explicitly focuses windows because bare Xvfb does not supply a window manager.
 - Makefile build and test target, optional legacy X11 smoke, extracted emulator-only ZIP, no-Cairo bitmap fallback (layout corrected and visually inspected), and a virtual display at 192 DPI pass. The last test is not a real high-DPI compositor certification.
 - Physical controllers and speaker output, actual high-DPI desktop scaling and target Ubuntu host performance/portability still need hands-on testing. Historical visual title-screen observations remain separate from the new automated execution results.
