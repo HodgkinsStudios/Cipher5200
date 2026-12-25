@@ -44,8 +44,6 @@ Cipher5200 remains pre-alpha. Startup compatibility is measured against the supp
 
 Six compact menus, unified preferences, flexible analog and keypad input, save states, rewind, screenshots, AVI recording and aspect-preserving or stretched fullscreen.
 
-<p align="center"><img src="docs/screenshots/menu.png" width="700" alt="Cipher5200 desktop menus" /></p>
-
 [Controller configuration](docs/screenshots/controller.png) · [Preferences](docs/screenshots/preferences.png) · [Dark appearance](docs/screenshots/preferences-dark.png) · [Keyboard shortcuts](docs/screenshots/shortcuts.png)
 
 ## Compatibility
