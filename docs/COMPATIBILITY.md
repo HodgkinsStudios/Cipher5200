@@ -1,6 +1,8 @@
-# Atari 5200 ROM compatibility — v0.3.1
+# Cipher5200 — Game compatibility
 
-The reviewed title-screen observations below are historical v0.2 evidence; v0.3.1 repeats the execution survey with matching metrics.
+[Documentation index](README.md) · [Project README](../README.md)
+
+The reviewed title-screen observations below are historical v0.2 evidence; v0.3.1 execution verification reproduced the recorded metrics. The collection is not exhaustive; additional releases, revisions and homebrew may remain untested.
 
 **Scope:** title screen, menu, attract mode, recognizable gameplay or equivalent demo/diagnostic display. Not full-game playability or reference-hardware accuracy.
 
