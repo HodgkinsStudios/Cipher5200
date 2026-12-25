@@ -30,6 +30,8 @@ Cipher5200 is an independent Atari 5200 emulator for Linux, developed by Hodgkin
 
 Cipher5200 remains pre-alpha. Startup compatibility is measured against the supplied collection and is not a full-game or cycle-accuracy percentage.
 
+**Platform support:** Linux (available), Windows and macOS (coming soon).
+
 ## What's new in 0.3.1
 
 - Redesigned desktop based on CipherNES v1.3, with six menus, Light/Dark/System appearance, seven-section preferences and optional Cairo typography.
