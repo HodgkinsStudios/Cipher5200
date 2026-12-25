@@ -1,6 +1,8 @@
-# Cipher5200 v0.3.1 desktop guide
+# Cipher5200 — User guide
 
-The new SDL2 desktop follows the supplied CipherNES v1.3 frontend, adapted to the NTSC Atari 5200. The core still requires a 2 KiB BIOS. No ROM or BIOS is included.
+[Documentation index](README.md) · [Project README](../README.md)
+
+The SDL2 desktop supports NTSC Atari 5200 emulation with four configurable controller ports. The core still requires a 2 KiB BIOS. No ROM or BIOS is included.
 
 ## Menus
 
