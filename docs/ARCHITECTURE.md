@@ -1,4 +1,6 @@
-# Architecture — Cipher5200
+# Cipher5200 — Core architecture
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 **Version:** v0.3.1 pre-alpha · **Language:** C++17 · **Primary target:** Ubuntu Linux/X11
 
