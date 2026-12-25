@@ -2,7 +2,7 @@
   <img src="assets/cipher5200-icon.png" width="144" alt="Cipher5200 logo" />
 </p>
 <h1 align="center">Cipher5200</h1>
-<p align="center"><strong>Atari 5200 emulation for Linux</strong><br />Independent C++17 hardware core · SDL2 desktop frontend · Reproducible compatibility testing</p>
+<p align="center"><strong>Atari 5200 emulation for Linux</strong><br />C++17 / SDL2</p>
 <p align="center">
   <a href="https://github.com/HodgkinsStudios/Cipher5200/releases/tag/v0.3.1"><img alt="Version v0.3.1 pre-alpha" src="https://img.shields.io/badge/version-v0.3.1-2563eb?style=flat-square" /></a>
   <img alt="Linux x86-64" src="https://img.shields.io/badge/platform-Linux%20x86--64-475569?style=flat-square" />
@@ -15,38 +15,38 @@
   <a href="https://github.com/HodgkinsStudios/Cipher5200/releases/tag/v0.3.1"><strong>Download</strong></a> ·
   <a href="docs/USER_GUIDE.md">User guide</a> ·
   <a href="docs/BUILDING.md">Build from source</a> ·
-  <a href="#documentation">Documentation</a> ·
+  <a href="docs/README.md">Documentation</a> ·
   <a href="docs/RELEASE_NOTES.md">Release notes</a> ·
   <a href="#compatibility">Compatibility</a>
 </p>
 
 ## Overview
 
-Cipher5200 is an independent Atari 5200 emulator for Linux, developed by HodgkinsStudios. It combines a C++17 hardware core, a standalone shared library (`libCipher5200.so`) with a versioned C ABI and a CipherNES-style SDL2 desktop interface. Development emphasizes hardware behavior, reproducible regression testing and compatibility across cartridge formats.
+Cipher5200 is an Atari 5200 emulator for Linux written in C++17 with an SDL2 desktop frontend. Its standalone shared library exposes a versioned C ABI for integration and automated testing.
 
-| Reviewed startup compatibility | Fresh execution sweep | Regression groups |
+| Reviewed startup compatibility | BIOS-backed execution verification | Regression groups |
 | :---: | :---: | :---: |
-| **100%** (215 / 215) | **215 / 215** | **38 / 38** |
+| **215 / 215 (100%)** | **215 / 215** | **38 / 38** |
 
-Cipher5200 remains pre-alpha. Startup compatibility is measured against the supplied collection and is not a full-game or cycle-accuracy percentage.
+Startup verdicts are historical; execution verification and regression results are from v0.3.1.
+
+**Source version:** v0.3.1 (pre-alpha).
 
 **Platform support:** Linux (available), Windows and macOS (coming soon).
 
-## What's new in 0.3.1
+## Release highlights — v0.3.1
 
-- Redesigned desktop based on CipherNES v1.3, with six menus, Light/Dark/System appearance, seven-section preferences and optional Cairo typography.
-- Redesigned four-port controller configuration, native GTK3 file dialogs, ROM drag-and-drop, keyboard navigation and shortcut reference.
-- Retained save states, rewind, TAS, RAM freeze cheats, POKEY mixing, screenshots, AVI capture and fullscreen modes.
-- Fresh BIOS-backed execution sweep of all 215 cartridge files, with matching historical execution metrics; 38/38 CTest regression groups passed with GCC and Clang.
-- Unchanged v0.3.0 hardware core, public C ABI v1 and C52RPL2 replay format; optional legacy X11 frontend remains available.
+- Updated desktop interface with System, Light and Dark themes, unified preferences and optional Cairo typography.
+- Improved four-port controller configuration, native file dialogs and keyboard navigation.
+- Retained save states, rewind, TAS, cheats, audio controls and recording.
+- Verified all 215 cartridge files with matching historical execution metrics and 38 passing regression groups under GCC and Clang.
+- Preserved the hardware core, C ABI v1 and C52RPL2 replay format.
 
 [Release notes](docs/RELEASE_NOTES.md) · [Changelog](CHANGELOG.md) · [Testing and reproduction](docs/TESTING.md)
 
 ## Desktop experience
 
-Six compact menus, unified preferences, flexible analog and keypad input, save states, rewind, screenshots, AVI recording and aspect-preserving or stretched fullscreen.
-
-[Controller configuration](docs/screenshots/controller.png) · [Preferences](docs/screenshots/preferences.png) · [Dark appearance](docs/screenshots/preferences-dark.png) · [Keyboard shortcuts](docs/screenshots/shortcuts.png)
+The SDL2 frontend supports configurable analog and keypad input, four controller ports, fullscreen modes, save states, rewind, screenshots, AVI recording and TAS movies. See the [user guide](docs/USER_GUIDE.md) for configuration and controls.
 
 ## Compatibility
 
@@ -66,11 +66,11 @@ Six compact menus, unified preferences, flexible analog and keypad input, save s
 | Homebrew and hacks | 117 | 117 | 0 | 0 |
 | **All files** | **215** | **215** | **0** | **0** |
 
-The collection contains 212 unique cartridge byte images; duplicate files are counted individually. PASS represents a recognizable title, menu, attract mode, gameplay screen or equivalent startup milestone, not complete gameplay. The reviewed startup observations originate from the historical survey.
+The tested collection contains 215 cartridge files representing 212 unique cartridge byte images; duplicate files are counted individually. The collection is not exhaustive; additional releases, revisions and homebrew may remain untested. All compatibility percentages refer to this collection only. PASS represents a recognizable title, menu, attract mode, gameplay screen or equivalent startup milestone, not complete gameplay. The reviewed startup observations originate from the historical survey.
 
-All 215 cartridge files completed the fresh v0.3.1 BIOS-backed 600-frame execution sweep (129,000 simulated frames), matching historical SHA-256, frame count, CPU position, halt status, nonzero audio sample count and sampled color statistics. A separate 120-frame video/PCM comparison also matched v0.3.0 for every file. Gorf stopped on both builds under earlier Start input but completed the longer sweep. No new independent visual certification or reference-hardware comparison is claimed for this release.
+All 215 cartridge files completed the v0.3.1 BIOS-backed 600-frame execution verification (129,000 simulated frames), matching historical SHA-256, frame count, CPU position, halt status, nonzero audio sample count and sampled color statistics. A separate 120-frame video/PCM comparison also matched v0.3.0 for every file. Gorf stopped on both builds under earlier Start input but completed the longer execution test. No new independent visual certification or reference-hardware comparison is claimed for this release.
 
-[Complete compatibility register](docs/COMPATIBILITY.md) · [Per-ROM CSV and SHA-256 hashes](docs/ROM_COMPATIBILITY.csv) · [Fresh execution results](docs/verification/v031_startup_execution.csv)
+[Complete compatibility register](docs/COMPATIBILITY.md) · [Per-ROM CSV and SHA-256 hashes](docs/ROM_COMPATIBILITY.csv) · [v0.3.1 execution results](docs/verification/v031_startup_execution.csv)
 
 ## Hardware accuracy
 
@@ -78,10 +78,12 @@ All 215 cartridge files completed the fresh v0.3.1 BIOS-backed 600-frame executi
 |---|---|
 | CTest regression groups (GCC and Clang) | **38 / 38 passed** |
 | Short video/PCM regression comparison against v0.3.0 | **215 / 215 matched** |
-| Independent Klaus Dormann NMOS 6502 functional test | Historical PASS (CP35/CP36) |
+| Independent Klaus Dormann NMOS 6502 functional test | Historical PASS |
 | Internal arithmetic test coverage | 524,288 combinations |
 
 The core implements all 151 official 6502 instruction encodings, with 242 of 256 total encodings recognized. Shared CPU/ANTIC/POKEY timing, scheduled normal DMA, incremental GTIA rendering and timed controller scans are implemented. The historical independent CPU test was not rerun for v0.3.1; these results do not constitute a universal hardware accuracy percentage.
+
+The [accuracy documentation](docs/ACCURACY.md) describes the diagnostic sources, subsystem coverage and outstanding limitations. A comprehensive scored external diagnostic ROM register has not been established.
 
 [Hardware accuracy and limitations](docs/ACCURACY.md) · [Testing and reproduction](docs/TESTING.md) · [Core architecture](docs/ARCHITECTURE.md)
 
@@ -148,7 +150,7 @@ No BIOS or game files are bundled. Multi-game ZIP archives must be extracted bef
 | Rewind / fast-forward | Hold Q / T |
 | Configure keyboard or controller | Settings → Controller configuration |
 
-Default generated runtime data is stored under `~/.local/share/HodgkinsStudios/Cipher5200/`, including BIOS, settings, save states, screenshots, videos, TAS and cheats. Custom automatic recording directories must remain within this data root. The standalone core accepts a caller-selected data root. See the [user guide](docs/USER_GUIDE.md) for controller input, save-state behavior and capture settings.
+See the [user guide](docs/USER_GUIDE.md) for controller input, save file locations, save-state behavior and capture settings.
 
 ## Known limitations
 
@@ -168,6 +170,8 @@ Default generated runtime data is stored under `~/.local/share/HodgkinsStudios/C
 | [Release notes](docs/RELEASE_NOTES.md) | [Testing and verification](docs/TESTING.md) |
 | [Changelog](CHANGELOG.md) | [Shared core ABI](docs/CORE_ABI.md) |
 | [Contributing](CONTRIBUTING.md) | [Third-party notices](NOTICE.md) |
+
+See the [documentation index](docs/README.md) for additional technical references.
 
 ## Reporting issues
 
