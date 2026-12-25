@@ -1,12 +1,14 @@
-# Cipher5200 v0.3.1 — CipherNES desktop overhaul
+# Cipher5200 — v0.3.1 release notes
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 Pre-alpha release for Linux (SDL2, C++17, shared core ABI v1).
 
 ## Highlights
 
-- CipherNES-inspired six-menu desktop, system/light/dark themes, optional Cairo typography, seven-section Preferences, compact controls and keyboard navigation.
+- Updated six-menu SDL2 desktop, system/light/dark themes, optional Cairo typography, seven-section Preferences, compact controls and keyboard navigation.
 - Redesigned four-port Atari 5200 controller configuration, native GTK3 file dialogs, drag-and-drop, status bar, idle screen and shortcut reference.
-- Preserve save states, rewind, TAS, RAM freeze cheats, POKEY channel controls, PNG screenshots, AVI/PCM recording and fullscreen modes.
+- Retained save states, rewind, TAS, RAM freeze cheats, POKEY channel controls, PNG screenshots, AVI/PCM recording and fullscreen modes.
 - Standalone application data under `~/.local/share/HodgkinsStudios/Cipher5200/`; custom automatic capture locations are confined to that root. Existing external files are not moved or deleted.
 - Hardware core and public API headers unchanged; existing C52RPL2 input replay format retained. Optional legacy X11 frontend remains available from source.
 
